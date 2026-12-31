@@ -63,18 +63,15 @@ The trial does not log you out. To test the start after a login, install orc, lo
 
 ## What is tested
 
-All of this ran on one Mac with Apple silicon:
+The first three points ran on one Mac with Apple silicon, and the last one on a second Mac:
 
 - **The [trial](#trial) with the stand-in for Claude Code**, over SSH. On 2026-12-30 it passed from an unpacked archive, with zsh and with bash as the login shell (macOS 26.5.2, Node 25.8.1, tmux 3.6a from Homebrew). It ran `orc init`, the services, a draft of the config with its approval, a lead, a worker, the page and the locks. On 2026-12-31 it passed from a clone, with zsh. It also ran the [maintenance targets](runbook.md#runbook) with the `make` of Apple (3.81): `make status`, the restarts of the services and the leads, and the pull and the build of `make beta-update`.
 - **An older version of the trial with the real Claude Code**, one time (2026-12-29: 2.1.358, with a subscription, started at the screen, zsh). A lead gave a task to a worker, and orc read the transcripts of both. After a crash of the daemon and of tmux, the service started the lead again, and the lead could read its login and continued its conversation. One step failed because of an error in the trial itself. The error is fixed. The trial has not run again with the real one.
 - **Parts of [Setup by an agent](agent-setup.md#on-a-mac)**, by hand on 2026-12-30, over SSH, from an unpacked archive, with a temporary home and the stand-in: the checks of step 1, the build, step 5, step 6 with the two `tmux` commands, and step 7 with the page. A browser on another computer used the page through `ssh -L`: the login, a new lead from a draft with "Approve" and "Start", a picture in an answer, the bar with the usage limits, and "Stop".
+- **A normal installation on the second Mac**, with the real services and the real Claude Code. Claude did the whole [Setup by an agent](agent-setup.md), from the start to the end. `orc-assistant` made a lead for a project, and a browser on the Mac itself shows the page. After a restart of the Mac or a new login, orc started by itself. On 2026-12-31, `make beta-update` ran to its end: it got `v0.7.1` from GitHub, built it, ran `orc service install`, and restarted the leads.
 
 Not tested yet:
 
-- an Intel Mac
-- the whole setup in a row, with the real Claude Code. These parts of it have not run at all: the installation of a program (step 3), `npm link`, the starter in `~/.local/bin`, the check of a new terminal, and `orc service install` itself. The trial starts the same LaunchAgents under other names.
-- `orc-assistant` with the real Claude Code
-- the start of the services after a login or a reboot
-- `make beta-update` to its end
-- a browser on the Mac itself
-- a plan that you refuse on the page, `/compact`, and a lead or a worker in the background
+- a plan that you refuse on the page
+- `/compact`
+- a lead or a worker in the background
