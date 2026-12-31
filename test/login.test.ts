@@ -9,6 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { WebSocket } from "ws";
 import { loadConfig } from "../src/config.ts";
 import { runLead } from "../src/lead.ts";
+import { findAsset } from "../src/web/assets.ts";
 import { isLoggedIn, isToken, loginCookie, writeToken } from "../src/web/auth.ts";
 import { Login } from "../src/web/login.ts";
 import { runWeb } from "../src/web/command.ts";
@@ -94,8 +95,13 @@ async function openTerminal(headers: Record<string, string>): Promise<number> {
 async function statusOfAll(headers: Record<string, string>): Promise<Record<string, number>> {
   const uploads = join(f.home, "web/files/t");
   const paths = { page: "/", script: "/app/main.js", style: "/style.css", query: "/api/proposals", config: "/api/config", events: "/api/events", avatar: "/api/avatar?domain=web", sound: "/api/sound?name=done", file: "/files/web/t/none.png" };
+  const script = findAsset(paths.script);
+  assert.ok(script);
+  const isBuilt = existsSync(script);
   const result: Record<string, number> = {};
   for (const [name, path] of Object.entries(paths)) result[name] = (await send(path, headers)).status;
+  // Only a build makes this file, and the tests need no build. A request that is refused never gets to the 404.
+  if (!isBuilt && result.script === 404) result.script = 200;
   result.action = (await act(headers)).status;
   result.upload = (await send("/api/upload?session=web/t&name=a.txt", headers, { method: "POST", body: "text" })).status;
   result.terminal = await openTerminal(headers);
@@ -196,7 +202,7 @@ test("a token that appears switches the login on from the next request", async (
   addToken();
   assert.equal((await send("/api/proposals")).status, 401);
   assert.deepEqual([(await send("/")).headers.location, (await act(own())).status, await openTerminal(own())], ["/login", 401, 403]);
-  assert.equal((await send("/api/proposals", { cookie: cookieFor(TOKEN) })).status, 200);
+  assert.deepEqual(await statusOfAll({ ...own(), cookie: cookieFor(TOKEN) }), { ...refused(200), sound: 204, file: 404, terminal: 101 });
 });
 
 test("a token file that goes away never opens a page that had a login", async () => {

@@ -4,7 +4,7 @@
 make -j3 --output-sync test build    # type check, offline unit tests, compile src/ to dist/
 ```
 
-The `make` of macOS does not know `--output-sync`: run `make test build` there. The tests keep compiled modules in `node_modules/.cache/node`. Node makes this directory, compares it with the source, and works without it, so you can delete it at any time.
+The `make` of macOS does not know `--output-sync`: run `make test build` there. The tests run without a build. They keep compiled modules in `node_modules/.cache/node`. Node makes this directory, compares it with the source, and works without it, so you can delete it at any time.
 
 - `src/tmux.ts` is the only module that starts tmux. Tests pass a fake runner. The tmux clients of the web UI have `ORC_WEB_TERMINAL=1` in their environment. The daemon reads it from `/proc`, or from `ps` on macOS, to tell them from `orc attach`.
 - `src/hook.ts` is `orc hook`: it writes the status of a session to its state file. `src/state.ts` has the form and the paths of these files. `src/present.ts` joins the status with the screen, and is the only place that decides if a session waits for the user.
@@ -116,14 +116,14 @@ scripts/archive.sh 0.2.0          # makes orc-0.2.0.tgz from HEAD
 - It has one directory, `orc-0.2.0/`, with the files of the commit and the file `VERSION`. The same commit and version give the same bytes.
 - `.gitattributes` says what stays out: `.claude/` and `.github/`. Each `git archive` follows it, also the "Source code" that GitHub adds to a release. That one has no `VERSION`, so `orc --version` says "unknown version" there.
 - `.claude/decisions.md` has the reasons for the decisions. Only the repo has it, so no page of the docs may link to it.
-- `make test build` works in the unpacked archive, and the GitHub Action "Release" runs it only there. So a test must not need the git repo of orc, `.claude/` or `.github/`, and all of `test/` must be in the archive.
+- `make test build` works in the unpacked archive, and the GitHub Action "Release" runs the tests only there, before the build. So a test must not need a build, the git repo of orc, `.claude/` or `.github/`, and all of `test/` must be in the archive.
 - Put no private name, address or path into a file that is in the archive, also not into a test or a picture. No check finds them.
 
 ## Releases
 
 Each push to `main` starts the GitHub Action "Release" (`.github/workflows/release.yml`). If a new commit needs a release, it makes the tag `v<version>` and a release on GitHub, with notes from the commits and the archive `orc-<version>.tgz`. There is nothing to do by hand. The Action writes no commit to `main`.
 
-1. The job "Checks" can only read. It checks the messages of the new commits, the last release and the history for secrets, finds the next version, and runs `make test build` in the unpacked archive.
+1. The job "Checks" can only read. It checks the messages of the new commits, the last release and the history for secrets, finds the next version, and runs `make test` and then `make build` in the unpacked archive.
 2. The job "Release" runs only if there is a version. It makes the archive again, compares it with the tested one, and publishes.
 
 - `.github/release/` has semantic-release with its own `package.json` and lock file. orc does not need it.
