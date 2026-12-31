@@ -1,8 +1,10 @@
 import { existsSync } from "node:fs";
 import { answerDialog } from "../approve.ts";
+import { boardFile, readPosts } from "../board.ts";
+import { findBoard } from "../board-command.ts";
 import type { Context } from "../commands.ts";
 import { runConfig } from "../config-command.ts";
-import { findDomain } from "../config.ts";
+import { findDomain, NAME } from "../config.ts";
 import { readDiff } from "../diff.ts";
 import { OrcError } from "../errors.ts";
 import { readHandoff, readRequest } from "../handoff.ts";
@@ -18,8 +20,9 @@ import { cleanText, sendPrompt } from "../send.ts";
 import { findSession, runRm } from "../sessions.ts";
 import { LEAD } from "../state.ts";
 import { addFiles } from "../uploads.ts";
-import type { ConfigDraftView, DiffView, HandoffView, MailView, ProposalView } from "./api.ts";
+import type { BoardView, ChatQuote, ConfigDraftView, DiffView, HandoffView, MailView, ProposalView } from "./api.ts";
 import { saveOrder } from "./order.ts";
+import { addQuotes, isQuote } from "./quotes.ts";
 
 type Input = Record<string, unknown>;
 
@@ -27,11 +30,13 @@ type Input = Record<string, unknown>;
 export const ACTIONS: Record<string, (context: Context, input: Input) => Promise<void>> = {
   rm: (context, input) => runRm([required(input, "session")], context),
   send: async (context, input) => {
-    const files = names(input, "files");
-    if (files.length === 0) return sendPrompt(context, required(input, "session"), cleanText(required(input, "text")));
+    const [files, quotes] = [names(input, "files"), quotesOf(input)];
+    const text = cleanText(files.length === 0 ? required(input, "text") : (optional(input, "text") ?? ""));
+    if (quotes.length > 0 && text.startsWith("/")) throw new OrcError("a command cannot have a quote");
+    if (files.length === 0) return sendPrompt(context, required(input, "session"), addQuotes(quotes, text));
     const session = await findSession(context, [required(input, "session")]);
-    const text = addFiles(context.config.home, session, cleanText(optional(input, "text") ?? ""), files);
-    return sendPrompt(context, `${session.domain}/${session.name}`, text);
+    const prompt = addQuotes(quotes, addFiles(context.config.home, session, text, files));
+    return sendPrompt(context, `${session.domain}/${session.name}`, prompt);
   },
   // The page always names the dialog that it showed.
   approve: (context, input) => {
@@ -51,8 +56,16 @@ export const ACTIONS: Record<string, (context: Context, input: Input) => Promise
     }
     return runLead([action, domain, ...(optional(input, "handoff") === "none" ? ["--no-handoff"] : [])], context);
   },
-  mail: (context, input) =>
-    sendMail(context, { to: required(input, "domain"), subject: optional(input, "subject"), body: cleanText(required(input, "text")) }),
+  mail: async (context, input) => {
+    const [files, quotes, chat] = [names(input, "files"), quotesOf(input), chatOf(context, input)];
+    const { name: to } = findDomain(context.config, required(input, "domain"));
+    const text = cleanText(files.length === 0 ? required(input, "text") : (optional(input, "text") ?? ""));
+    // As mail, a command would be only a text, and nobody would run it.
+    if (chat !== undefined && text.startsWith("/")) throw new OrcError("a command cannot go to another lead");
+    if (chat === undefined && quotes.length > 0) throw new OrcError('"chat" is missing, so nobody knows where the quotes come from');
+    const body = addQuotes(quotes, addFiles(context.config.home, { domain: to, name: LEAD }, text, files), chat);
+    return sendMail(context, { to, subject: optional(input, "subject"), body, chat });
+  },
   proposals: (context, input) => runProposals([required(input, "action"), required(input, "id")], context),
   config: (context, input) => {
     const action = required(input, "action");
@@ -81,6 +94,10 @@ export const QUERIES: Record<string, (context: Context, input: Input) => Promise
     if (!existsSync(state.directory)) throw new OrcError(`${domain}/${name} has no worktree yet`);
     return readDiff(repo, state.directory);
   },
+  board: async ({ config }, input): Promise<BoardView> => {
+    const { domain, name } = findBoard(config, `${required(input, "domain")}/${required(input, "board")}`);
+    return { posts: readPosts(boardFile(config.home, domain, name)).posts.map(({ time, from, text }) => ({ time, from, text })) };
+  },
   proposals: async ({ config }): Promise<ProposalView[]> =>
     readProposals(config.home).map(({ id, description, text }) => ({ id, description, text })),
   config: async (context): Promise<ConfigDraftView | null> => (await readConfigDraft(context)) ?? null,
@@ -96,6 +113,20 @@ function names(input: Input, name: string): string[] {
   const value = input[name] ?? [];
   if (Array.isArray(value) && value.every((item) => typeof item === "string")) return value;
   throw new OrcError(`"${name}" must be a list of names`);
+}
+
+function quotesOf({ quotes = [] }: Input): ChatQuote[] {
+  if (Array.isArray(quotes) && quotes.every(isQuote)) return quotes;
+  throw new OrcError('"quotes" must be a list of quotes');
+}
+
+/** The session whose chat has the text field. It can have ended a moment ago. Its name goes into the title of the message. */
+function chatOf({ config }: Context, input: Input): string | undefined {
+  const chat = optional(input, "chat");
+  if (chat === undefined) return undefined;
+  const [domain = "", session = "", ...rest] = chat.split("/");
+  if (rest.length > 0 || !NAME.test(session)) throw new OrcError('"chat" must be <domain>/<session>');
+  return `${findDomain(config, domain).name}/${session}`;
 }
 
 /** A form sends an empty field as "". */

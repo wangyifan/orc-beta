@@ -2,10 +2,10 @@
  * The texts of a row that the page shows, from the first to the last, and the elements that match `whole`. It leaves out
  * the hidden part of a closed tool call: Chromium would make a layout for it, and tell its size.
  */
-export function* shownParts(parent: Element, whole: string): Generator<Text | Element> {
+export function* shownParts(parent: Node, whole: string): Generator<Text | Element> {
   for (const node of parent.childNodes) {
     if (node instanceof Text) yield node;
-    else if (!(node instanceof Element) || (parent.matches("details:not([open])") && !node.matches("summary"))) continue;
+    else if (!(node instanceof Element) || (parent instanceof Element && parent.matches("details:not([open])") && !node.matches("summary"))) continue;
     else if (node.matches(whole)) yield node;
     else yield* shownParts(node, whole);
   }

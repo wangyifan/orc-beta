@@ -1,6 +1,7 @@
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
+import { checkBoard, createBoard } from "./board-command.ts";
 import type { Context } from "./commands.ts";
 import { checkWorkerOptions, type Domain, findDomain, NAME } from "./config.ts";
 import { TAGS } from "./control.ts";
@@ -17,14 +18,14 @@ import { socketName } from "./tmux.ts";
 const MAX_PROMPT_BYTES = 127 * 1024;
 
 /**
- * orc new <domain> <task> [--repo R] [--prompt FILE] [--model M] [--effort LEVEL]: starts a worker, or puts it into the
+ * orc new <domain> <task> [--repo R] [--prompt FILE] [--model M] [--effort LEVEL] [--board B]: starts a worker, or puts it into the
  * queue if no slot is free.
  */
 export async function runNew(args: string[], context: Context): Promise<void> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { repo: { type: "string" }, prompt: { type: "string" }, model: { type: "string" }, effort: { type: "string" } },
+    options: { repo: { type: "string" }, prompt: { type: "string" }, model: { type: "string" }, effort: { type: "string" }, board: { type: "string" } },
   });
   const [domainName, task] = positionals;
   if (domainName === undefined || task === undefined || positionals.length > 2) {
@@ -49,6 +50,8 @@ export async function runNew(args: string[], context: Context): Promise<void> {
 
   const stateFile = sessionFiles(config.home, domain.name, task).state;
   if (existsSync(stateFile)) throw nameIsTaken(task, `session already exists (${stateFile})`);
+  const { board } = values;
+  const others = board === undefined ? [] : checkBoard(config.home, domain.name, board, task);
   const branch = `orc/${domain.name}/${task}`;
   if (await branchExists(repo.path, branch)) throw nameIsTaken(task, `branch ${branch} already exists in ${repo.path}`);
 
@@ -61,19 +64,24 @@ export async function runNew(args: string[], context: Context): Promise<void> {
     ...domain.worker,
     // Each option wins over the default of the domain.
     ...options,
+    ...(board !== undefined && { board }),
   };
   // The tag tells the worker who speaks, and the hooks that nobody typed this prompt.
   const sender = config.scope === undefined ? "the user" : "your lead";
   await enqueue(config.home, { name: task, state }, prompt && `${TAGS.orc} Task from ${sender}:\n\n${prompt}`);
+  if (board !== undefined) createBoard(config.home, domain.name, board);
+  const boardLine = board === undefined ? [] : [`  board     ${board} (${others.length > 0 ? `with ${others.join(", ")}` : "new, nobody else is on it"})`];
   const [worker] = await claimWorkers(context, label);
   if (worker) {
     const base = await launchWorker(context, worker);
     print(`created ${label}`);
     print(`  branch    ${branch} (from ${base})`);
     print(`  worktree  ${directory}`);
+    for (const line of boardLine) print(line);
     print(`  attach    orc attach ${label}`);
   } else {
     print(`queued ${label} (it starts when another worker is done)`);
+    for (const line of boardLine) print(line);
   }
   if (!worker || hasLead(config.home, domain.name)) await warnWithoutDaemon(context);
 }

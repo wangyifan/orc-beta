@@ -14,7 +14,7 @@ let f: Fixture;
 
 beforeEach(async () => {
   f = new Fixture();
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
 });
 
 afterEach(() => f.dispose());

@@ -19,8 +19,10 @@ Write `<domain>/<session>` if two domains have a session with the same name.
 `orc new`:
 
 - The worktree is `~/.orc/web/worktrees/fix-login-redirect/<repo>`, on the new branch `orc/web/fix-login-redirect`.
+- `--repo <repo>` names the repo, as in the domain file. A domain with more than one repo needs it.
+- The prompt is a file. Without `--prompt`, the worker starts and waits for your first message.
 - The branch starts from the local default branch. `orc new` does not fetch, so pull first if you need the latest code.
-- `max_workers` of the domain and `max_workers_total` limit the workers that are not `done`. A task over the limit waits in the queue. The daemon starts it when a slot is free, oldest first. `orc ls` shows it as `queued`, and `orc rm` removes it.
+- `max_workers` of the domain and `max_workers_total` limit the workers that are not `done` or `exited`. A task over the limit waits in the queue. The daemon starts it when a slot is free, oldest first. `orc ls` shows it as `queued`, and `orc rm` removes it.
 - A worker that is `done` and gets a new prompt works again, also over the limit.
 - Files that git ignores, such as `node_modules`, are not in a new worktree. `copy` in the domain file names files that `orc new` copies from the main checkout, for example `copy: {my-app: [.env.local]}`. It refuses a file that git does not ignore, because a worker could commit it. `orc rm` deletes the copy.
 - If Claude Code does not trust the main checkout yet, the session waits at the trust dialog. Accept it once in the web UI, with `orc approve`, or in the terminal. The prompt runs after that.
@@ -75,7 +77,7 @@ Give a worker another name with `/rename <name>` of Claude Code, in the chat or 
 - It leaves a process alone, and names it with its number, if the process left its shell (`nohup`, `setsid`, `(command &)`, a daemon), or if orc is not sure that it belongs to a shell of this worker. It can be a long job that you want. Its worktree is gone. If nobody needs the process, run `kill <number>`.
 - On macOS, orc neither stops nor names these processes. Claude Code itself stops the shells of a worker in a terminal, but not those of a worker in the background.
 - It deletes files that git ignores together with the worktree, and the files that you added to prompts of the worker.
-- It deletes the branch only if the default branch, local or origin, contains all its commits. A squash merge does not count. It keeps other branches and prints a warning.
+- It deletes the branch only if the default branch, local or origin, contains all its commits. A squash merge does not count. It keeps other branches and prints a warning. `--keep-branch` keeps the branch in each case.
 
 `orc resume` starts a worker that has exited, in the same worktree. Claude continues its conversation. If there is none, it starts with its task. If the worker runs in the background, `orc resume` opens it there, and its turn goes on.
 
@@ -84,7 +86,38 @@ Give a worker another name with `/rename <name>` of Claude Code, in the chat or 
 - It removes workers that have been `done` or `exited` for N days (default 7), with their worktree and branch. It prints why it keeps one: uncommitted changes, commits that are not in the default branch, your control over it, or an open question to you.
 - It stops the background shells of a worker that it removes, as `orc rm` does. A shell that still runs is no reason to keep a worker.
 - It never removes a lead.
-- It reports orphans, but does not delete them: a worktree without a session, a session without a worktree, a tmux session that orc does not know.
+- It reports orphans, but does not delete them: a worktree without a session, a session without a worktree, a deleted worktree that git still knows, a tmux session that orc does not know.
+
+## A board for workers on the same problem
+
+Workers do not hear of each other. A board changes that for workers that solve one problem together, for example three workers that make the same test run faster:
+
+```bash
+orc new web faster-test-setup --board faster-tests --prompt setup.md
+orc new web faster-test-runner --board faster-tests --prompt runner.md
+orc board                         # the boards, with their workers and the number of posts
+orc board faster-tests            # all posts
+orc post --board faster-tests 'Runner: please combine the branches.'
+```
+
+**When to use one**: two or more workers look for the solution of the same problem, and a fact or a failed idea of one saves work for another. **When not**: for separate tasks. Each post goes into the conversation of every other worker of the board and costs attention there. Mostly the lead decides this. You can also ask it for a board.
+
+Say in the prompts which files belong to which worker, who measures first, and who combines the branches at the end.
+
+- The first `orc new --board <name>` makes the board. The name follows the rule for task names. `orc new` prints which workers are on it already, and a queued worker keeps its board.
+- A worker writes with `orc post '<text>'` and reads with `orc board`, both without a question of Claude Code. It uses only its own board. Its persona has the name of the board, the other workers and what to post.
+- A post has at most 500 characters on one line. A worker has at most 25 posts, and you and the lead have no such limit. Put the text in single quotes, because the shell changes `` ` `` and `$` between double quotes.
+- A new post reaches the other workers in the middle of their turns, after the next tool call, or with their next prompt. Each worker gets it one time. A subagent gets nothing.
+- A worker that is `done` does not start because of a post. Use `orc send` for that.
+- For the workers, a post of another worker is only information. Your post, and one of the lead, counts as a message, as with `orc send`. While you control a worker, a post of the lead waits for your release there. The other workers get it at once.
+- The lead gets no post by itself. It reads with `orc board <name>`.
+- Your post in a terminal has the sender `user`. If two domains have a board with the same name, write `<domain>/<board>`.
+
+The [page](web-ui.md) shows the posts in the tab "Board" of the workers and of the lead.
+
+A board is the file `~/.orc/<domain>/boards/<name>.jsonl`. It stays when its workers are removed, also after `orc gc`, so you can read it later. `orc new` then refuses its name, because the posts of an old problem would come to the new workers as news. Choose another name, or delete the file.
+
+A worker without `--board` has no board, and nothing changes for it.
 
 ## A worker in the background
 

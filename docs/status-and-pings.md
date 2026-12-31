@@ -12,6 +12,7 @@ Claude Code hooks write the status of each session. An open question on the scre
 | `waiting (error)` | An API error stopped the turn. |
 | `waiting (idle)` | The session waits for a prompt, for example after an interrupt. |
 | `done` | The turn is complete. |
+| `running` | orc did not create this tmux session, so it knows no more about it. |
 | `exited` | Claude does not run any more, or it has been [in the background](tasks.md#a-worker-in-the-background) for some seconds. Use `orc resume` or `orc rm`. |
 
 `done (2 tasks)` and `waiting (idle, 1 task)`: the turn is over, but something still runs in the conversation.

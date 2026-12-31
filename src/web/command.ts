@@ -12,7 +12,7 @@ export async function runWeb(args: string[], { config, tmux, env, print }: Conte
   if (parseArgs({ args, allowPositionals: true }).positionals.length > 0) throw new UsageError("expected no arguments");
   if (config.scope !== undefined) throw new OrcError("only the user can start the web UI");
   const { port, bind, tokenFile } = config.web;
-  readToken(tokenFile); // Fail now, not at the first request.
+  readToken(tokenFile, config.home); // Fail now, not at the first request.
 
   const account = new PresentAccount(() => askAccount(env));
   const servers = bind.map(() => createWebServer({ home: config.home, web: config.web, tmux, env, account, log: print }));

@@ -1,4 +1,5 @@
-import type { ChatFile, ChatRow, PromptRow } from "../web/api.ts";
+import type { ChatFile, ChatQuote, ChatRow, PromptRow } from "../web/api.ts";
+import { shortQuote } from "../web/quotes.ts";
 
 /** Before this time, a prompt that is not in the transcript is normal: Claude Code writes it about 0.3 s after the click. */
 export const LATE_MS = 10_000;
@@ -13,6 +14,7 @@ export interface SentPrompt {
   readonly id: number;
   readonly text: string;
   files: ChatFile[];
+  readonly quotes: ChatQuote[];
   /** The time of the last row that the page knew when it sent the prompt. Only a later row can be this prompt. */
   after: string;
   /** The time when the server had sent the prompt, in ms. Absent before that. */
@@ -34,9 +36,9 @@ export class SentPrompts {
   private latest = "";
   private count = 0;
 
-  add(text: string, files: ChatFile[] = []): SentPrompt {
+  add(text: string, files: ChatFile[] = [], quotes: ChatQuote[] = []): SentPrompt {
     // As Claude Code writes it: each tab becomes four spaces. So the box keeps its width when the row takes its place.
-    const prompt = { id: -++this.count, text: text.replaceAll("\t", "    ").trim(), files, after: this.latest };
+    const prompt = { id: -++this.count, text: text.replaceAll("\t", "    ").trim(), files, quotes, after: this.latest };
     this.waiting.push(prompt);
     return prompt;
   }
@@ -52,9 +54,12 @@ export class SentPrompts {
   confirm(rows: ChatRow[]): void {
     const others: string[] = [];
     for (const row of rows) {
-      if (row.kind !== "prompt" || row.from !== "user") continue;
-      const { time = "", text, files = [] } = row;
-      const found = this.waiting.find((prompt) => time > prompt.after && essence(prompt.text) === essence(text) && prompt.files.length === files.length);
+      // Mail of the user looks like a prompt, but it never came from this text field.
+      if (row.kind !== "prompt" || row.from !== "user" || row.mail) continue;
+      const { time = "", text, files = [], quotes = [] } = row;
+      const isRow = (prompt: SentPrompt) =>
+        time > prompt.after && essence(prompt.text) === essence(text) && prompt.files.length === files.length && prompt.quotes.length === quotes.length;
+      const found = this.waiting.find(isRow);
       if (found) this.take(found, time);
       else others.push(time);
     }
@@ -84,10 +89,10 @@ export class SentPrompts {
   /** The rows for the end of the chat. */
   rows(now: number): SentRow[] {
     return this.waiting.map((prompt): SentRow => {
-      const { id, text, files } = prompt;
+      const { id, text, files, quotes } = prompt;
       const late = isLate(prompt, now);
       const note = late ? "Sent, but not in the conversation yet" : "Sending";
-      return { id, kind: "prompt", from: "user", text, ...(files.length > 0 && { files }), note, isLate: late };
+      return { id, kind: "prompt", from: "user", text, ...(files.length > 0 && { files }), ...(quotes.length > 0 && { quotes: quotes.map(shortQuote) }), note, isLate: late };
     });
   }
 

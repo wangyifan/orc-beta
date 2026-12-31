@@ -28,6 +28,19 @@ export function isStopKey(event: Omit<Key, "type"> & Pick<KeyboardEvent, "repeat
 }
 
 /**
+ * Says what a key does while the list of leads is open at the text field of the chat. Enter with Ctrl or Cmd also picks, so
+ * that no key sends the message before the user has seen who gets it. In an input method, all keys belong to the
+ * composition. Undefined leaves the key to the field.
+ */
+export function listActionOf(event: Omit<Key, "type">): "up" | "down" | "pick" | "close" | undefined {
+  const { key, keyCode, shiftKey, ctrlKey, altKey, metaKey, isComposing } = event;
+  if (isComposing || keyCode === INPUT_METHOD || shiftKey || altKey) return undefined;
+  if (key === "Enter") return "pick";
+  if (ctrlKey || metaKey) return undefined;
+  return key === "ArrowUp" ? "up" : key === "ArrowDown" ? "down" : key === "Tab" ? "pick" : key === "Escape" ? "close" : undefined;
+}
+
+/**
  * Says what a key does in the text field of the chat: "send", or "nothing" for a held key, so that one press sends one
  * prompt. Undefined leaves the key to the browser, which adds a new line for Shift+Enter.
  * `isTouch` is true for a device without a mouse. There, Enter alone is a new line too, because the keyboard of a phone

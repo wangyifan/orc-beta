@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { appendFileSync } from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
-import { runNew } from "../src/new.ts";
 import { runRead } from "../src/read.ts";
 import { Fixture } from "./fixture.ts";
 
@@ -9,7 +8,7 @@ let f: Fixture;
 
 beforeEach(async () => {
   f = new Fixture();
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
 });
 
 afterEach(() => f.dispose());

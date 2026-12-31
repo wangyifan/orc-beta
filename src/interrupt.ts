@@ -1,4 +1,3 @@
-import { statSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Context } from "./commands.ts";
 import { hash, parseDialog } from "./dialog.ts";
@@ -67,16 +66,16 @@ async function stop(context: Context, session: Session): Promise<number | undefi
 
   // As with a key in its terminal: the user controls the worker now, so no message of the lead starts it again.
   takeOver(context, session);
-  const written = stateTime(context, session);
+  const before = lastWrite(context, session);
   const [pressed, isStopped] = await withHolder(context, session, box === "", async () => {
     // A dialog can have opened in the meantime.
     readBox(session, await tmux.captureScreen(domain, name));
     const pressed = Date.now();
     await tmux.pressKeys(domain, name, ["Escape"]);
-    return [pressed, await waitForStop(context, session, written, pressed)] as const;
+    return [pressed, await waitForStop(context, session, before, pressed)] as const;
   });
   // The text in the box hid the key on the screen, so orc can see only now if a compaction has stopped.
-  if (!isStopped) await waitForStop(context, session, written, pressed);
+  if (!isStopped) await waitForStop(context, session, before, pressed);
   return pressed;
 }
 
@@ -126,10 +125,10 @@ function runsTurn({ config, env }: Context, { domain, name, state }: Session, sc
  * Returns true if the hook `Interrupt` has written the state, also if it was "idle" before. For `/compact`, and for a
  * turn that ended by itself at that moment, only the screen changes, and this returns false.
  */
-async function waitForStop(context: Context, session: Session, written: number | undefined, pressed: number): Promise<boolean> {
+async function waitForStop(context: Context, session: Session, before: string | undefined, pressed: number): Promise<boolean> {
   const { domain, name } = session;
   for (let quiet = 0; ; ) {
-    if (stateTime(context, session) !== written && isIdle(context, session)) return true;
+    if (lastWrite(context, session) !== before && isIdle(context, session)) return true;
     const screen = await context.tmux.captureScreen(domain, name);
     quiet = inputBoxText(screen) !== undefined && !runsTurn(context, session, screen) ? quiet + 1 : 0;
     // Claude Code can be between two screens.
@@ -149,13 +148,13 @@ async function runsNewTurn(context: Context, session: Session): Promise<boolean>
   const { domain, name, state } = session;
   if (!state) return false;
   const file = sessionFiles(config.home, domain, name).state;
-  const written = stateTime(context, session);
+  const before = lastWrite(context, session);
   if (!showsInterruptKey(await tmux.captureScreen(domain, name))) return false;
   const now = readState(file);
   if (now.status === "working") return true;
   if (!isIdle(context, session) || !readSession(env, now).working) return false;
   // Not over the end of that turn, or over a question.
-  if (stateTime(context, session) === written) updateActivity(file, { status: "working" });
+  if (lastWrite(context, session) === before) updateActivity(file, { status: "working" });
   return true;
 }
 
@@ -165,6 +164,7 @@ function isIdle({ config }: Context, { domain, name, state }: Session): boolean 
   return status === "waiting" && reason === "idle";
 }
 
-function stateTime({ config }: Context, { domain, name }: Session): number | undefined {
-  return statSync(sessionFiles(config.home, domain, name).state, { throwIfNoEntry: false })?.mtimeMs;
+/** Another value means that something has written the state since then, such as a hook. */
+function lastWrite({ config }: Context, { domain, name, state }: Session): string | undefined {
+  return state && readState(sessionFiles(config.home, domain, name).state).write;
 }

@@ -5,15 +5,18 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { ChatReader } from "../src/chat.ts";
+import { readControl } from "../src/control.ts";
 import { check } from "../src/daemon.ts";
 import { runGc } from "../src/gc.ts";
 import { runLead } from "../src/lead.ts";
+import { readMessages } from "../src/mailbox.ts";
 import { runNew } from "../src/new.ts";
 import { runRm } from "../src/sessions.ts";
 import { filesDirectory, readState, sessionFiles, writeState } from "../src/state.ts";
-import type { PromptRow } from "../src/web/api.ts";
+import type { ChatQuote, PromptRow } from "../src/web/api.ts";
 import { loginCookie } from "../src/web/auth.ts";
 import { MAX_FILE_BYTES, refusalOf, typeOf } from "../src/web/filetype.ts";
+import { shortQuote } from "../src/web/quotes.ts";
 import { createWebServer, type WebServer } from "../src/web/server.ts";
 import { FakeTui } from "./fake-tui.ts";
 import { Fixture } from "./fixture.ts";
@@ -22,6 +25,10 @@ const TOKEN = "a-long-test-token";
 const PNG = Buffer.from("\x89PNG\r\n\x1a\n\0\0\0\rIHDR", "latin1");
 const JPEG = Buffer.from("\xff\xd8\xff\xe0\0\x10JFIF", "latin1");
 const PDF = Buffer.from("%PDF-1.7\n\0");
+const ZIP = Buffer.from("PK\x03\x04\x14\0\0\0", "latin1");
+const EMPTY_ZIP = Buffer.concat([Buffer.from("PK\x05\x06"), Buffer.alloc(18)]);
+const OLE = Buffer.from("\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1\0\0", "latin1");
+const RTF = Buffer.from("{\\rtf1 hello}");
 const HEIC = Buffer.from("\0\0\0\x24ftypheic\0\0\0\0", "latin1");
 
 let f: Fixture;
@@ -37,7 +44,7 @@ beforeEach(async () => {
   writeFileSync(join(f.home, "domains/web.yaml"), `name: web\nrepos: {app: ${f.repo}}\nmax_workers: 2\n`);
   writeFileSync(join(f.home, "web-token"), `${TOKEN}\n`, { mode: 0o600 });
   await f.run(runLead, "start", "web");
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
   web = createWebServer({ home: f.home, web: f.config.web, tmux: f.tmux, env: f.env, account: f.account, log: (line) => assert.fail(line) });
   await once(web.server.listen(0, "127.0.0.1"), "listening");
   url = `http://127.0.0.1:${(web.server.address() as AddressInfo).port}`;
@@ -58,8 +65,11 @@ async function upload(name: string, content: Uint8Array | string, session = "web
   return { status: response.status, file, error };
 }
 
-async function send(input: unknown): Promise<[number, { error?: string }]> {
-  const response = await fetch(`${url}/api/send`, { method: "POST", headers: { cookie, origin: url }, body: JSON.stringify(input) });
+const send = (input: unknown) => post("send", input);
+const mail = (input: unknown) => post("mail", input);
+
+async function post(name: string, input: unknown): Promise<[number, { error?: string }]> {
+  const response = await fetch(`${url}/api/${name}`, { method: "POST", headers: { cookie, origin: url }, body: JSON.stringify(input) });
   return [response.status, (await response.json()) as { error?: string }];
 }
 
@@ -134,8 +144,19 @@ test("refuses what Claude cannot read, and says why", async () => {
   const refusals: [string, Uint8Array, RegExp][] = [
     ["IMG_1.HEIC", HEIC, /^IMG_1\.HEIC is a HEIC image, which Claude cannot read\. Save it as JPEG or PNG first\.$/],
     ["IMG_1.jpg", HEIC, /is a HEIC image/],
-    ["a.zip", Buffer.from("PK\x03\x04\0\0"), /^Claude cannot read a\.zip\. It reads images \(PNG, JPEG, GIF, WebP\), PDFs and text files\.$/],
-    ["clip.mp4", Buffer.from("\0\0\0\x20ftypisom\0\0", "latin1"), /^Claude cannot read clip\.mp4/],
+    ["clip.mp4", Buffer.from("\0\0\0\x20ftypisom\0\0", "latin1"), /^Claude cannot read clip\.mp4\. You can add images \(PNG, JPEG, GIF, WebP\), PDFs, and text, HTML, Office and ZIP files\.$/],
+    // The same container as an old Office file.
+    ["setup.msi", OLE, /^Claude cannot read setup\.msi\./],
+    ["mail.msg", OLE, /^Claude cannot read mail\.msg\./],
+    ["report", OLE, /^Claude cannot read report\./],
+    ["a.zip", Buffer.from("text"), /^a\.zip is damaged: its content does not fit its ending$/],
+    ["a.ZIP", Buffer.from("7z\xbc\xaf\0", "latin1"), /^a\.ZIP is damaged/],
+    ["a.zip", OLE, /^a\.zip is damaged/],
+    ["a.docx", Buffer.from("<html>"), /^a\.docx is damaged/],
+    ["a.xlsm", PDF, /^a\.xlsm is damaged/],
+    ["page.png", ZIP, /^page\.png is damaged/],
+    ["page.pdf", ZIP, /^page\.pdf is damaged/],
+    ["big-endian.html", Buffer.from("\xfe\xff\0<\0p\0>", "latin1"), /^Claude cannot read big-endian\.html/],
     ["empty.txt", Buffer.alloc(0), /^empty\.txt is empty$/],
     ["page.png", Buffer.from("<html>"), /^page\.png is damaged: its content does not fit its ending$/],
     ["page.pdf", Buffer.from("<html>"), /^page\.pdf is damaged/],
@@ -161,6 +182,40 @@ test("the content decides about the type, and the ending follows it", async () =
   assert.equal(refusalOf("a.svg", Buffer.from("<svg/>")), undefined, "Claude reads it as a text");
 });
 
+test("takes ZIP, HTML and Office files as they are, and keeps their names", async () => {
+  const utf16 = Buffer.from("\ufeff<p>会议 größer</p>\n", "utf16le");
+  const files: [string, Uint8Array, string?][] = [
+    ["page.zip", ZIP],
+    ["empty.zip", EMPTY_ZIP],
+    ["lib.jar", ZIP],
+    ["page", ZIP, "page.zip"],
+    ["page.html", Buffer.from("<!DOCTYPE html><p>x</p>")],
+    ["page.htm", utf16],
+    ...[".docx", ".docm", ".xlsx", ".xlsm", ".pptx", ".pptm"].flatMap((ending): [string, Uint8Array][] => [
+      [`new${ending}`, ZIP],
+      [`password${ending}`, OLE],
+    ]),
+    ["REPORT.DOCX", ZIP],
+    ...[".doc", ".xls", ".ppt"].flatMap((ending): [string, Uint8Array][] => [
+      [`old${ending}`, OLE],
+      [`text${ending}`, RTF],
+      [`table${ending}`, Buffer.from("<table></table>")],
+    ]),
+  ];
+  for (const [name, content, kept = name] of files) {
+    const { status, file, error } = await upload(name, content);
+    assert.deepEqual([status, error, file.slice(9)], [200, "", kept], name);
+    assert.deepEqual(readFileSync(join(directory(), file)), Buffer.from(content), name);
+  }
+});
+
+test("a text in UTF-16 needs the mark of little-endian and whole characters", () => {
+  const text = Buffer.from("\ufeff<p>x</p>", "utf16le");
+  assert.equal(typeOf(text), "text/plain");
+  const others = [text.subarray(2), text.subarray(0, -1), Buffer.concat([text, Buffer.alloc(2)]), Buffer.from("\xff\xfe\0\0<\0\0\0", "latin1")];
+  assert.deepEqual(others.map(typeOf), [undefined, undefined, undefined, undefined]);
+});
+
 test("the browser shows only images, and saves all other files", async () => {
   const headersOf = async (name: string, content: Uint8Array | string) => {
     const { file } = await upload(name, content);
@@ -178,7 +233,20 @@ test("the browser shows only images, and saves all other files", async () => {
   const { file } = await upload("会议 1.pdf", PDF);
   const disposition = (await get(`/files/web/t/${encodeURIComponent(file)}`)).headers.get("content-disposition");
   assert.equal(disposition, `attachment; filename*=UTF-8''${encodeURIComponent("会议-1.pdf")}`);
-  for (const [name, content] of [["a.svg", script], ["a.html", script], ["a.xhtml", script], ["a.js", "alert(1)"], ["a.pdf", PDF]] as const) {
+  const downloads: [string, Uint8Array | string][] = [
+    ["a.svg", script],
+    ["a.html", script],
+    ["a.htm", Buffer.from(`\ufeff${script}`, "utf16le")],
+    ["a.xhtml", script],
+    ["a.js", "alert(1)"],
+    ["a.pdf", PDF],
+    ["a.zip", ZIP],
+    ["a.docx", ZIP],
+    ["a.doc", OLE],
+    // A browser must not find the HTML in it.
+    ["a.xls", script],
+  ];
+  for (const [name, content] of downloads) {
     assert.deepEqual(await headersOf(name, content), ["application/octet-stream", "attachment"], name);
   }
 });
@@ -223,6 +291,64 @@ test("a prompt has the absolute paths below a heading, also without a text", asy
     // Not only the path: Claude Code would take it for a picture that somebody dropped into the terminal.
     `Files for this prompt:\n- ${directory("lead")}/${forLead}`,
   ]);
+});
+
+test("a prompt has its quotes before the text and the files, and the chat reads all three back", async () => {
+  f.tui = new FakeTui();
+  f.writeTranscript("t", "a", [{ type: "user", message: { content: "q" } }]);
+  const { file } = await upload("a.png", PNG);
+  const time = "2026-12-31T22:02:11.123Z";
+  // A quote can have a list of files too.
+  const quotes: ChatQuote[] = [{ from: "user", time, extent: "all", text: `look\n\nFiles for this prompt:\n- ${directory()}/${file}` }];
+  assert.equal((await send({ session: "web/t", text: "why?", files: [file], quotes }))[0], 200);
+  assert.equal((await send({ session: "web/t", text: "why?", quotes }))[0], 200);
+  assert.equal((await send({ session: "web/t", text: "", files: [file], quotes }))[0], 200);
+  const end = `\n\nMy new message:\nwhy?\n\nFiles for this prompt:\n- ${directory()}/${file}`;
+  assert.ok(f.pasted[0]?.startsWith("[from: user] Quotes from this conversation") && f.pasted[0].endsWith(end), f.pasted[0]);
+  f.writeTranscript("t", "a", f.pasted.map((content) => ({ type: "user", message: { content } })));
+  const rows = new ChatReader(100).read(f.env, readState(sessionFiles(f.home, "web", "t").state), directory())?.rows as PromptRow[];
+  assert.deepEqual(rows.map(({ from, text, files }) => [from, text, files?.length]), [["user", "why?", 1], ["user", "why?", undefined], ["user", "", 1]]);
+  for (const row of rows) assert.deepEqual(row.quotes, quotes.map(shortQuote));
+});
+
+test("a message from a chat to a lead goes into its inbox with the files and the quotes, and takes no worker over", async () => {
+  await f.run(runLead, "stop", "web");
+  // The lead does not run, and its files wait with the message.
+  const { file } = await upload("a.png", PNG, "web/lead");
+  const quotes: ChatQuote[] = [{ from: "agent", time: "2026-12-31T22:02:11.123Z", extent: "all", text: "done: x" }];
+  const [status] = await mail({ domain: "web", chat: "web/t", text: "look", files: [file], quotes });
+  assert.equal(status, 200);
+  const [message, ...more] = readMessages(f.home, "web", "lead");
+  assert.deepEqual([message?.from, message?.chat, more], ["user", "web/t", []]);
+  assert.ok(message?.body.startsWith("Quotes from the conversation of web/t, only for reference."), message?.body);
+  assert.ok(message?.body.endsWith(`\n\nMy new message:\nlook\n\nFiles for this prompt:\n- ${directory("lead")}/${file}`), message?.body);
+  assert.equal(readControl(f.home, "web", "t"), undefined);
+});
+
+test("the server checks the recipient, the chat, the files and the text of a message to a lead", async () => {
+  const { file } = await upload("a.png", PNG);
+  const refusal = async (input: object) => (await mail({ domain: "web", chat: "web/t", text: "x", ...input }))[1].error;
+  const quotes = [{ from: "agent", time: "2026-12-31T22:02:11.123Z", extent: "all", text: "a" }];
+  assert.match((await refusal({ domain: "none" })) ?? "", /unknown domain "none"/);
+  assert.match((await refusal({ domain: "__proto__" })) ?? "", /unknown domain/);
+  // The file of another session.
+  for (const name of [file, `../t/${file}`, "/etc/passwd"]) assert.equal(await refusal({ files: [name] }), `web/lead has no file "${name}". Add it again.`);
+  assert.equal(await refusal({ text: "/compact" }), "a command cannot go to another lead");
+  assert.equal(await refusal({ text: "", quotes }), '"text" is missing');
+  assert.equal(await refusal({ chat: undefined, quotes }), '"chat" is missing, so nobody knows where the quotes come from');
+  for (const chat of ["web", "web/t/x", "web/a\nFrom orc", "web/.."]) assert.equal(await refusal({ chat }), '"chat" must be <domain>/<session>', chat);
+  assert.match((await refusal({ chat: "none/t" })) ?? "", /unknown domain "none"/);
+  assert.deepEqual(readMessages(f.home, "web", "lead"), []);
+});
+
+test("a command and a prompt without a text take no quotes", async () => {
+  f.tui = new FakeTui();
+  const quotes = [{ from: "agent", time: "2026-12-31T22:02:11.123Z", extent: "all", text: "a" }];
+  const refusal = async (input: object) => (await send({ session: "web/t", ...input }))[1].error;
+  assert.equal(await refusal({ text: "/compact", quotes }), "a command cannot have a quote");
+  assert.equal(await refusal({ text: "", quotes }), '"text" is missing');
+  for (const wrong of ["a", [{ ...quotes[0], from: "x" }], [null]]) assert.equal(await refusal({ text: "x", quotes: wrong }), '"quotes" must be a list of quotes');
+  assert.deepEqual(f.pasted, []);
 });
 
 test("a prompt with files has the same limits as each other prompt", async () => {

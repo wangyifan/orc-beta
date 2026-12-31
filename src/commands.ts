@@ -1,4 +1,5 @@
 import { runApprove } from "./approve.ts";
+import { runBoard, runPost } from "./board-command.ts";
 import type { Config } from "./config.ts";
 import { checkConfig, runConfig } from "./config-command.ts";
 import { runDaemon } from "./daemon.ts";
@@ -56,12 +57,14 @@ async function runWeb(args: string[], context: Context): Promise<void> {
 
 export const COMMANDS: Command[] = [
   { name: "init", args: "", summary: "Write the files that a new installation needs, and change no file that is there", issue: "", early: { run: runInit } },
-  { name: "new", args: "<domain> <task> [--repo R] [--prompt FILE] [--model M] [--effort LEVEL]", summary: "Create a worktree, branch and tmux session with claude", issue: "HAR-64", run: runNew },
+  { name: "new", args: "<domain> <task> [--repo R] [--prompt FILE] [--model M] [--effort LEVEL] [--board B]", summary: "Create a worktree, branch and tmux session with claude", issue: "HAR-64", run: runNew },
   { name: "ls", args: "[<domain>]", summary: "List sessions with status", issue: "HAR-65", run: runLs },
   { name: "attach", args: "<session>", summary: "Attach to a session", issue: "HAR-65", run: runAttach },
   { name: "rm", args: "<session> [--keep-branch]", summary: "Stop a session and remove its worktree", issue: "HAR-65", run: runRm },
   { name: "send", args: "<session> <text|@file>", summary: "Send a prompt to a session", issue: "HAR-66", run: runSend },
   { name: "read", args: "<session> [--last N]", summary: "Print the last answers", issue: "HAR-66", run: runRead },
+  { name: "post", args: "[--board B] <text>", summary: "Write to the board that some workers share", issue: "", run: runPost },
+  { name: "board", args: "[<board>]", summary: "Print a board, or the list of the boards", issue: "", run: runBoard },
   { name: "persona", args: "show <domain> [--worker]", summary: "Print the system prompt text of a lead or worker", issue: "HAR-70", run: runPersona },
   { name: "hook", args: "<event>", summary: "Update session state (Claude Code hooks call this)", issue: "HAR-67", run: async () => {} },
   { name: "statusline", args: "<directory> <checkout>", summary: "Record the usage limits of Claude (the status line of Claude Code calls this)", issue: "", run: async () => {} },

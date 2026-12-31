@@ -81,6 +81,11 @@ export function statusClass(session: SessionView): string {
   return session.reason === "error" ? "error" : session.status;
 }
 
+/** For the dot and the colors of a row. A background task has its own mark, because the result can be read or not. */
+export function dataOf(session: SessionView, isUnread: boolean): { "data-status": string; "data-tasks": number | undefined } {
+  return { "data-status": isUnread ? "unread" : statusClass(session), "data-tasks": session.backgroundTasks };
+}
+
 /** True if the user has taken the worker from its lead. Without a lead, nobody waits for the release. */
 export function isTaken({ user }: SessionView, { lead }: Pick<DomainView, "lead">): boolean {
   return user && lead !== undefined;

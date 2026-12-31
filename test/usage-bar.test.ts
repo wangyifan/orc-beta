@@ -9,6 +9,7 @@ import { recordAccount, recordUsage } from "../src/usage.ts";
 import type { UsageView } from "../src/web/api.ts";
 import type { Avatars } from "../src/web/avatar.ts";
 import { Live, updatePages } from "../src/web/live.ts";
+import { withFastClock } from "./clock.ts";
 import { Fixture } from "./fixture.ts";
 
 process.env.TZ = "America/Los_Angeles";
@@ -174,7 +175,7 @@ test("no account is not the same as no answer yet", async () => {
   assert.deepEqual([got.length, late], [2, []]);
 });
 
-test("without an open page, nobody asks for the account", async () => {
+test("without an open page, nobody asks for the account", () => withFastClock(async () => {
   openPage();
   await update();
   assert.equal(questions, 1);
@@ -183,4 +184,4 @@ test("without an open page, nobody asks for the account", async () => {
   await update();
   await sleep(1100);
   assert.equal(questions, 1);
-});
+}));

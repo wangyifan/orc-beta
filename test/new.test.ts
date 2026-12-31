@@ -27,12 +27,13 @@ test("creates the worktree, branch, state file and session", async () => {
   const worktree = f.worktree("fix-auth");
   assert.equal(f.git(worktree, "branch", "--show-current"), "orc/web/fix-auth");
   const files = sessionFiles(f.home, "web", "fix-auth");
-  const { created, changed, ...state } = readState(files.state);
+  const { created, changed, write, ...state } = readState(files.state);
   assert.deepEqual(state, {
     ...{ role: "worker", domain: "web", repo: "app", branch: "orc/web/fix-auth" },
     ...{ directory: worktree, status: "starting" },
   });
   assert.ok(changed >= created);
+  assert.ok(write);
   assert.ok(Math.abs(Date.now() - Date.parse(created)) < 60_000);
   assert.deepEqual(f.calls.map((call) => call.args), [
     [

@@ -38,6 +38,20 @@ export function findLinks(rows: Row[], columns: number): Link[] {
   );
 }
 
+/** Splits a plain text at its web addresses. */
+export function splitLinks(text: string): { text: string; url?: string }[] {
+  const parts: { text: string; url?: string }[] = [];
+  let end = 0;
+  for (const { 0: match, index } of text.matchAll(URLS)) {
+    const url = withoutPunctuation(match);
+    if (!URL.canParse(url)) continue;
+    if (index > end) parts.push({ text: text.slice(end, index) });
+    parts.push({ text: url, url });
+    end = index + url.length;
+  }
+  return end < text.length ? [...parts, { text: text.slice(end) }] : parts;
+}
+
 /** A text without the breaks inside of its words, and the row and the column of each character. */
 interface Line {
   text: string;

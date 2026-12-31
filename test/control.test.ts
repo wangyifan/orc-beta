@@ -13,13 +13,13 @@ import { OrcError } from "../src/errors.ts";
 import { runHook } from "../src/hook.ts";
 import { runLead } from "../src/lead.ts";
 import { readMessages } from "../src/mailbox.ts";
-import { runNew } from "../src/new.ts";
 import { runRelease } from "../src/release.ts";
 import { runSend } from "../src/send.ts";
 import { runAttach, runLs, runRm } from "../src/sessions.ts";
 import { type Activity, mailbox, sessionFiles, updateActivity } from "../src/state.ts";
 import { Tmux } from "../src/tmux.ts";
 import type { TerminalInput } from "../src/web/api.ts";
+import { addQuotes } from "../src/web/quotes.ts";
 import { Terminals } from "../src/web/terminal.ts";
 import { FakeTui } from "./fake-tui.ts";
 import { Fixture } from "./fixture.ts";
@@ -29,7 +29,7 @@ let f: Fixture;
 beforeEach(async () => {
   f = new Fixture();
   await f.run(runLead, "start", "web");
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
   f.tui = new FakeTui();
   // With an open prompt in the transcript, `orc send` does not wait for one.
   const prompt = { type: "user", message: { content: "q" } };
@@ -109,6 +109,14 @@ test("a prompt that the user types takes the control and tells the worker who sp
   assert.match(hook("UserPromptSubmit", { prompt: "stop, use green" }), /^\[from: user\] The user typed this prompt/);
   assert.equal(control()?.spoke, true);
   assert.deepEqual(inbox(), [["the user wrote to web/t", "stop, use green", true]]);
+});
+
+test("the lead first gets the words of the user, and then what the user quoted", () => {
+  const time = "2026-12-31T22:02:11.123Z";
+  const quotes = [{ from: "agent", time, extent: "all", text: "long ".repeat(2_000) }, { from: "lead", time, extent: "all", text: "use\nred" }] as const;
+  hook("UserPromptSubmit", { prompt: `[from: user] ${addQuotes([...quotes], "stop, use green")}` });
+  const [[, body]] = inbox() as [[string, string, boolean]];
+  assert.equal(body, `stop, use green\n\nThe user quoted these earlier messages:\n- web/t, ${time}: "${"long ".repeat(40)}…"\n- you, ${time}: "use red"`);
 });
 
 test("prompts of orc and of Claude Code itself are not instructions of the user", () => {

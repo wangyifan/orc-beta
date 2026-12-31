@@ -10,6 +10,8 @@
 
 `orc init` writes the first files: `config.yaml`, the token of the page (`web-token`), and the domain [`orc-config`](#changes-with-a-draft). It writes only what is missing and never changes a file that is there, so you can run it at any time. Only you can run it, not an agent.
 
+`web.token_file` is the path of another file for the token. No other user can have the right to read it, and the token has at least 16 characters. `orc init` does not create this file. If it is missing, `orc web` prints the command that does.
+
 The loader rejects unknown keys and reports all problems at once. A wrong file in `web.sounds` is not an error: the page then uses the sound of orc and says why. A wrong file or a wrong name in `avatar` is not an error either: the page then shows letters, and the log of `orc web` says why. But a wrong `avatar_color` is an error, as for the other keys. The loader also does not look at the repos or the personas: `orc config check` does.
 
 The name of a domain or a repo has lowercase letters, digits, `-` and `_`, and starts with a letter or digit. A domain cannot have one of these names: `domains`, `logs`, `memory`, `personas`, `global`, `proposals`, `orc`, `user`, `lead`.

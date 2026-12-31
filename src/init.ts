@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stringify } from "yaml";
 import type { EarlyContext } from "./commands.ts";
-import { CONFIG_DOMAIN, parseConfig, webAddress } from "./config.ts";
+import { CONFIG_DOMAIN, defaultTokenFile, parseConfig, webAddress } from "./config.ts";
 import { OrcError, UsageError } from "./errors.ts";
 import { createFile } from "./files.ts";
 
@@ -37,8 +37,8 @@ export async function runInit(args: string[], { home, env, print }: EarlyContext
     }
   };
   write("config.yaml", CONFIG);
-  if (web.tokenFile === join(home, "web-token")) write("web-token", `${randomBytes(24).toString("hex")}\n`, 0o600);
-  else print(`not needed   ${join(home, "web-token")} (config.yaml names ${web.tokenFile})`);
+  if (web.tokenFile === defaultTokenFile(home)) write("web-token", `${randomBytes(24).toString("hex")}\n`, 0o600);
+  else print(`not needed   ${defaultTokenFile(home)} (config.yaml names ${web.tokenFile})`);
   write(`domains/${CONFIG_DOMAIN}.yaml`, domainText());
 
   print("next:");

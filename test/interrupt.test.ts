@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { readControl } from "../src/control.ts";
 import { runHook } from "../src/hook.ts";
 import { runInterrupt } from "../src/interrupt.ts";
 import { readMessages } from "../src/mailbox.ts";
-import { runNew } from "../src/new.ts";
 import { lockInput } from "../src/send.ts";
 import { type Activity, createState, readState, sessionFiles, updateActivity } from "../src/state.ts";
 import { Tmux } from "../src/tmux.ts";
+import { withFastClock } from "./clock.ts";
 import { Fixture } from "./fixture.ts";
 
 const RULE = "─".repeat(40);
@@ -32,12 +32,19 @@ let onEscape: () => void;
 
 const state = () => sessionFiles(f.home, "web", "t").state;
 const setActivity = (activity: Activity) => updateActivity(state(), activity);
-const hook = (event: string) => runHook(event, () => "{}", { ORC_HOME: f.home, ORC_DOMAIN: "web", ORC_SESSION: "t" });
+/** All writes of the state seem to come in the same millisecond. With this test in place of Claude Code, they often do. */
+const sameTime = () => utimesSync(state(), 1, 1);
+const hook = (event: string) => {
+  runHook(event, () => "{}", { ORC_HOME: f.home, ORC_DOMAIN: "web", ORC_SESSION: "t" });
+  sameTime();
+};
 const interrupt = () => f.run(runInterrupt, "t");
+/** Nothing here waits for a real process, so no test waits for the seconds of orc. */
+const fast = (name: string, run: () => Promise<void>) => test(name, () => withFastClock(run));
 
 beforeEach(async () => {
   f = new Fixture();
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
   [box, runs, other, keys] = ["", true, undefined, []];
   onEscape = () => {
     hook("Interrupt");
@@ -58,12 +65,13 @@ beforeEach(async () => {
     }),
   };
   setActivity({ status: "working" });
+  sameTime();
   f.writeTranscript("t", "a", [PROMPT]);
 });
 
 afterEach(() => f.dispose());
 
-test("stops a turn with one Escape, and the worker is as after Escape in its terminal", async () => {
+fast("stops a turn with one Escape, and the worker is as after Escape in its terminal", async () => {
   createState(sessionFiles(f.home, "web", "lead").state, { ...readState(state()), role: "lead" } as never);
   assert.equal(await interrupt(), "stopped the turn of web/t");
   assert.deepEqual([keys, box], [STOP, ""]);
@@ -74,7 +82,7 @@ test("stops a turn with one Escape, and the worker is as after Escape in its ter
   assert.deepEqual(readMessages(f.home, "web", "lead"), []);
 });
 
-test("the input box has a text at the moment of Escape, so the prompt stays in the conversation", async () => {
+fast("the input box has a text at the moment of Escape, so the prompt stays in the conversation", async () => {
   const end = onEscape;
   onEscape = () => {
     // What Claude Code does without a text there.
@@ -85,7 +93,7 @@ test("the input box has a text at the moment of Escape, so the prompt stays in t
   assert.equal(box, "");
 });
 
-test("two calls at the same time press Escape one time", async () => {
+fast("two calls at the same time press Escape one time", async () => {
   assert.deepEqual((await Promise.all([interrupt(), interrupt()])).sort(), [
     "another call stops the turn of web/t already",
     "stopped the turn of web/t",
@@ -93,7 +101,7 @@ test("two calls at the same time press Escape one time", async () => {
   assert.deepEqual(keys, STOP);
 });
 
-test("a message that waited starts a turn: the status says so, and a second call in that moment does not stop it", async () => {
+fast("a message that waited starts a turn: the status says so, and a second call in that moment does not stop it", async () => {
   onEscape = () => {
     hook("Interrupt");
     f.writeTranscript("t", "a", [PROMPT, STOPPED, PROMPT]);
@@ -108,7 +116,7 @@ test("a message that waited starts a turn: the status says so, and a second call
   assert.deepEqual(keys, [...STOP, ...STOP]);
 });
 
-test("the status stays idle while other hooks of the user run after the stop", async () => {
+fast("the status stays idle while other hooks of the user run after the stop", async () => {
   onEscape = () => {
     hook("Interrupt");
     f.writeTranscript("t", "a", [PROMPT, STOPPED]);
@@ -117,7 +125,7 @@ test("the status stays idle while other hooks of the user run after the stop", a
   assert.equal(readState(state()).reason, "idle");
 });
 
-test("presses nothing if no turn runs", async () => {
+fast("presses nothing if no turn runs", async () => {
   const none = "no turn runs in web/t, so there is nothing to stop";
   runs = false;
   setActivity({ status: "done" });
@@ -133,13 +141,13 @@ test("presses nothing if no turn runs", async () => {
   assert.equal(readControl(f.home, "web", "t"), undefined);
 });
 
-test("a text in the input box stays, and it does not hide the turn from orc", async () => {
+fast("a text in the input box stays, and it does not hide the turn from orc", async () => {
   box = "my draft";
   assert.match(await interrupt(), /^stopped the turn of web\/t\n  the input box has a text, so `orc send` refuses .*: "my draft"$/);
   assert.deepEqual([keys, box], [["Escape"], "my draft"]);
 });
 
-test("stops a compaction, for which no hook runs, and sees if it goes on", async () => {
+fast("stops a compaction, for which no hook runs, and sees if it goes on", async () => {
   setActivity({ status: "waiting", reason: "idle" });
   onEscape = () => void (runs = false);
   assert.equal(await interrupt(), "stopped the turn of web/t");
@@ -149,7 +157,7 @@ test("stops a compaction, for which no hook runs, and sees if it goes on", async
   assert.equal(box, "");
 });
 
-test("does not answer a dialog, and does not close a menu", async () => {
+fast("does not answer a dialog, and does not close a menu", async () => {
   for (const name of ["bash", "ask", "plan", "trust"]) {
     other = readFileSync(join(import.meta.dirname, `screens/${name}.txt`), "utf8");
     await assert.rejects(interrupt(), /web\/t shows a dialog, and Escape would answer it \(use "orc approve web\/t"\)/, name);
@@ -159,7 +167,7 @@ test("does not answer a dialog, and does not close a menu", async () => {
   assert.deepEqual(keys, []);
 });
 
-test("a text that somebody sends at the same time does not meet the character of orc", async () => {
+fast("a text that somebody sends at the same time does not meet the character of orc", async () => {
   onEscape = () => {
     setTimeout(() => {
       hook("Interrupt");
@@ -173,13 +181,13 @@ test("a text that somebody sends at the same time does not meet the character of
   assert.equal(await stopped, "stopped the turn of web/t");
 });
 
-test("says after some seconds that the turn did not stop, and takes its character out of the box", async () => {
+fast("says after some seconds that the turn did not stop, and takes its character out of the box", async () => {
   onEscape = () => {};
   await assert.rejects(interrupt(), /web\/t did not stop within 5 s after Escape/);
   assert.deepEqual([keys, box], [STOP, ""]);
 });
 
-test("only the user can stop a turn, and only in a session that runs", async () => {
+fast("only the user can stop a turn, and only in a session that runs", async () => {
   f.callerDomain = "web";
   await assert.rejects(interrupt(), /only the user can stop a turn/);
   f.callerDomain = undefined;

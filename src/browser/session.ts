@@ -1,6 +1,8 @@
 import type { DomainView, Overview, SessionView } from "../web/api.ts";
 import { CONFIG_LEAD } from "../web/shared.ts";
 import { Avatar } from "./avatar.ts";
+import { BoardTab } from "./board.ts";
+import { boardsOf, countPosts } from "./board-texts.ts";
 import { ChangesTab } from "./changes.ts";
 import { ChatTab } from "./chat.ts";
 import { act, button, menu } from "./client.ts";
@@ -19,7 +21,7 @@ export interface Tab {
   element: HTMLElement;
   /** A button for the header of the page. */
   control?: HTMLElement;
-  update?(session: SessionView, domain: DomainView): void;
+  update?(session: SessionView, domain: DomainView, overview: Overview): void;
   /** The session does not exist any more. */
   lost?(): void;
   close?(): void;
@@ -46,6 +48,8 @@ export class SessionPage implements View {
   private replaceLeader: ReplaceLeader | undefined;
   private readonly menu: HTMLElement;
   private readonly mail = h("a");
+  /** Hidden without a board. */
+  private readonly boardLink: HTMLAnchorElement;
   private readonly remove: HTMLButtonElement;
   private domain: DomainView | undefined;
   private readonly tab: Tab;
@@ -63,6 +67,8 @@ export class SessionPage implements View {
       this.tab = new TerminalTab(id);
     } else if (tab === "changes") {
       this.tab = new ChangesTab(id);
+    } else if (tab === "board") {
+      this.tab = new BoardTab();
     } else {
       const loadAll = () => {
         if (this.chat) this.chat.all = true;
@@ -82,6 +88,8 @@ export class SessionPage implements View {
     // A lead has no worktree.
     const names = TABS.filter(([name]) => name !== "changes" || !isLead);
     const tabs = names.map(([name, label]) => h("a", { href: `#/s/${id}/${name}`, "aria-current": name === tab ? "page" : undefined }, label));
+    this.boardLink = tabs[names.findIndex(([name]) => name === "board")]!;
+    this.boardLink.hidden = true;
     this.mail.href = `#/mail/${domain}`;
     this.remove = button(isLead ? "Stop leader" : "Remove worker", () => this.confirmRemove());
     const replace = button("Replace leader", () => this.openReplaceLeader());
@@ -110,7 +118,8 @@ export class SessionPage implements View {
     if (this.domain) this.replaceLeader ??= new ReplaceLeader(this.domain, () => (this.replaceLeader = undefined));
   }
 
-  update({ domains }: Overview): void {
+  update(overview: Overview): void {
+    const { domains } = overview;
     const domain = domains.find(({ name }) => this.id.startsWith(`${name}/`));
     this.domain = domain;
     this.avatar?.update(domain?.avatar, domain?.avatarColor);
@@ -127,7 +136,7 @@ export class SessionPage implements View {
     }
     if (domain) void this.replaceLeader?.update(domain);
     if (domain) this.showLead(domain);
-    if (domain && session) this.show(session, domain);
+    if (domain && session) this.show(session, domain, overview);
     else {
       this.tab.lost?.();
       this.status.replaceChildren(`There is no session ${this.id}.`);
@@ -145,8 +154,14 @@ export class SessionPage implements View {
     this.leadLink.title = displayName ?? "";
   }
 
-  private show(session: SessionView, domain: DomainView): void {
-    this.tab.update?.(session, domain);
+  private show(session: SessionView, domain: DomainView, overview: Overview): void {
+    this.tab.update?.(session, domain, overview);
+    const posts = countPosts(boardsOf(session, domain));
+    this.boardLink.hidden = posts === undefined;
+    if (posts !== undefined) {
+      this.boardLink.replaceChildren("Board", h("small", {}, ` ${posts}`));
+      this.boardLink.title = count(posts, "post");
+    }
     const { branch, changed, held, title } = session;
     if (session.role === "worker") this.name.textContent = labelOf(session);
     // The bar can cut a long name.

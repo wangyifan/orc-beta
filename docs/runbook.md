@@ -23,7 +23,7 @@ The commands on this page are for Linux. [macOS](macos.md#services) has LaunchAg
 | Look at the services | `systemctl --user status orc-daemon orc-web` |
 | Read their logs | `journalctl --user -u orc-daemon -u orc-web -f` |
 | Read errors of hooks and pings | `~/.orc/logs/hooks.log` (moves to `hooks.log.1` above 1 MB) |
-| Update orc | `git pull`, `make build`, `orc service install`. For an orc without git, see [below](#update-orc-from-an-archive). |
+| Update orc | See [Update orc](#update-orc) |
 | Use a new Node version or a changed `~/.zshrc` | `npm link` for a new Node, then `orc service install` |
 | Add the lead `orc-assistant` to an installation without it | `orc init`, then `orc lead start orc-config`. Nothing else changes. |
 | Change `config.yaml`, a domain or a persona | Use a [draft](config.md#changes-with-a-draft), or edit the file and run `orc config check`. Then see [what the change needs](config.md#what-a-change-needs-to-work). |
@@ -57,18 +57,32 @@ If something does not work:
 - **`orc rm` says that it left a process alone**: look at it with `ps -fp <number>`, and see [Tasks](tasks.md#tasks).
 - **No Slack message**: run `orc notify <session>`. A tmux server keeps the environment of its start, so a new token applies after all sessions of the domain have ended.
 
-## Update orc from an archive
+## Update orc
 
-Do not unpack a new archive over the old directory: files that the new version does not have would stay there, and `make build` would compile them. Build the new version next to the old one, and then exchange the two directories. `~/.orc` does not change. `orc --version` shows which version you have.
+`orc --version` shows which version you have. `~/.orc` does not change. For an orc without git, see [below](#update-orc-from-an-archive). In a clone, run this in the directory of orc:
 
 ```bash
-mkdir ~/orc-new && tar xzf orc-0.2.0.tgz -C ~/orc-new --strip-components 1    # the archive of the release
+git pull && make build && orc service install
+```
+
+Then, for a clone and for an archive:
+
+- **Without systemd**, `orc service install` refuses, because a daemon runs outside of the service. Stop `orc daemon` and `orc web`, and start both again. With the tmux server of [Setup by an agent](agent-setup.md#6-start-the-services), run `tmux -L orcd kill-server` and the two `tmux` commands from there.
+- **Restart each lead** with `orc lead restart <domain>`. A lead gets new rules for its role and new permission rules only at its start. It continues its conversation. The command refuses while the lead is in a turn or has a question for you, so run it again later.
+- Workers that run keep what they had at their start. Reload the page in each browser.
+
+### Update orc from an archive
+
+Do not unpack a new archive over the old directory: files that the new version does not have would stay there, and `make build` would compile them. Build the new version next to the old one, and then exchange the two directories:
+
+```bash
+mkdir ~/orc-new && tar xzf orc-<version>.tgz -C ~/orc-new --strip-components 1    # the archive of the release
 make -C ~/orc-new build
 mv ~/orc ~/orc.old && mv ~/orc-new ~/orc
 orc service install
 ```
 
-The agents run on, because the path stays the same. To go back, exchange the directories again and run the last command. Delete `~/orc.old` when all is well.
+The agents run on, because the path stays the same. Now do the steps of the list above. To go back, exchange the directories again, run the last command, and do the same steps. Delete `~/orc.old` when all is well.
 
 ## Go back to an older config
 

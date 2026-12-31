@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, test as run } from "node:test";
+import { afterEach, beforeEach, mock, test as run } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { runGc } from "../src/gc.ts";
 import { runHook } from "../src/hook.ts";
@@ -22,6 +22,7 @@ let f: Fixture;
 const CONVERSATIONS: Record<string, string> = { t: randomUUID(), other: randomUUID() };
 
 beforeEach(async () => {
+  hurry("nameOthers", 1_000);
   f = new Fixture();
   for (const name of ["t", "other"]) {
     await f.run(runNew, "web", name);
@@ -32,17 +33,33 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  mock.restoreAll();
   for (const pid of ofTest()) process.kill(pid, "SIGKILL");
   f.dispose();
 });
 
 const marks = (name: string) => ({ ORC_HOME: f.home, ORC_DOMAIN: "web", ORC_SESSION: name });
 
+/**
+ * Shortens the time that this step of orc waits for a process, by at most `ms`: the clock is 500 ms later at each look after the first one.
+ * The pause between two looks stays real, so orc still looks several times.
+ */
+function hurry(step: "stop" | "nameOthers", ms: number): void {
+  const { now } = Date;
+  const original = WorkerShells.prototype[step] as () => Promise<unknown>;
+  mock.method(WorkerShells.prototype, step, function (this: WorkerShells) {
+    let ahead = -500;
+    mock.method(Date, "now", () => now() + (ahead = Math.min(ms, ahead + 500)));
+    return original.call(this);
+  });
+}
+
 /** The processes with the home of this test, except the ones that have ended. */
-function ofTest(): number[] {
+function ofTest(text?: string): number[] {
   return readdirSync("/proc").map(Number).filter((pid) => {
     try {
-      return pid > 0 && pid !== process.pid && readProcess(pid) && readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").includes(`ORC_HOME=${f.home}`);
+      // The command line first, because `until` looks at all processes of the computer again and again.
+      return pid > 0 && (text === undefined || command(pid) === text) && pid !== process.pid && readProcess(pid) && readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").includes(`ORC_HOME=${f.home}`);
     } catch {
       return false;
     }
@@ -50,8 +67,12 @@ function ofTest(): number[] {
 }
 
 async function until(condition: () => boolean): Promise<void> {
-  for (let i = 0; i < 200 && !condition(); i++) await sleep(20);
-  assert.ok(condition());
+  // Only one look counts: a short program of a loop can be gone at the next one.
+  for (let i = 0; i < 200; i++) {
+    if (condition()) return;
+    await sleep(20);
+  }
+  assert.fail("it did not happen in time");
 }
 
 const command = (pid: number) => {
@@ -61,7 +82,7 @@ const command = (pid: number) => {
     return "";
   }
 };
-const find = (text: string) => ofTest().filter((pid) => command(pid) === text);
+const find = (text: string) => ofTest(text);
 
 /** Starts a program in its own session. Its parent ends at once, as after a move to the background. */
 function startOrphan(name: string, words: string[], conversation = CONVERSATIONS[name]!): number {
@@ -138,6 +159,8 @@ test("a process that left the shell stays, and orc names it", async () => {
 });
 
 test("a shell that ignores SIGTERM gets SIGKILL", async () => {
+  // Only the time until SIGKILL. After it, the processes still have the full second.
+  hurry("stop", 3_000);
   const shell = await startShell("t", "trap '' TERM; sleep 508; sleep 509", "sleep 508");
   assert.match(await f.run(runRm, "t"), new RegExp(`^stopped the background shell ${shell} of web/t \\(trap …\\) with SIGKILL\nremoved`));
   assert.deepEqual([find("sleep 508"), find("sleep 509")], [[], []]);

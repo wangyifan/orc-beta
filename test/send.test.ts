@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
-import { runNew } from "../src/new.ts";
 import { runRead } from "../src/read.ts";
 import { runSend, sendText } from "../src/send.ts";
+import { withFastClock } from "./clock.ts";
 import { FakeTui } from "./fake-tui.ts";
 import { Fixture } from "./fixture.ts";
 
 let tui: FakeTui;
 const send = (text: string) => sendText(tui.tmux, "web", "t", text, 150);
+const fast = (name: string, run: () => Promise<void>) => test(name, () => withFastClock(run));
 
 beforeEach(() => {
   tui = new FakeTui();
@@ -24,14 +25,14 @@ test("pastes the text as one bracketed paste, then presses Enter", async () => {
   ]);
 });
 
-test("waits until the input box appears", async () => {
+fast("waits until the input box appears", async () => {
   tui.box = undefined;
   setTimeout(() => (tui.box = ""), 50);
   await send("hi");
   assert.equal(tui.log.length, 3);
 });
 
-test("sends nothing at a dialog or over a draft", async () => {
+fast("sends nothing at a dialog or over a draft", async () => {
   tui.box = undefined;
   await assert.rejects(send("hi"), /web\/t shows no input box, so it probably waits at a dialog/);
   tui.box = "half a thought";
@@ -39,13 +40,13 @@ test("sends nothing at a dialog or over a draft", async () => {
   assert.deepEqual(tui.log, []);
 });
 
-test("does not press Enter if the paste does not appear", async () => {
+fast("does not press Enter if the paste does not appear", async () => {
   tui.takesPaste = false;
   await assert.rejects(send("hi"), /did not take the text, so orc did not press Enter/);
   assert.ok(!tui.log.some((line) => line.includes("Enter")));
 });
 
-test("reports an Enter that did not send the text", async () => {
+fast("reports an Enter that did not send the text", async () => {
   tui.takesEnter = false;
   await assert.rejects(send("hi"), /Enter did not send it/);
 });
@@ -64,7 +65,7 @@ let f: Fixture;
 
 beforeEach(async () => {
   f = new Fixture();
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
 });
 
 afterEach(() => f.dispose());
@@ -77,7 +78,7 @@ const file = (text: string) => {
 const PROMPT = { type: "user", message: { content: "q" } };
 const ANSWER = { type: "assistant", message: { id: "m", stop_reason: "end_turn", content: [{ type: "text", text: "old" }] } };
 
-test("orc read directly after orc send does not pass off the old answer as new", async () => {
+fast("orc read directly after orc send does not pass off the old answer as new", async () => {
   f.tui = tui;
   f.writeTranscript("t", "a", [PROMPT, ANSWER]);
   // Claude Code writes the prompt to the transcript some time after Enter.

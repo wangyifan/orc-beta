@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { MAX_POST, MAX_POSTS } from "./board.ts";
 import type { Context } from "./commands.ts";
 import { CONFIG_DOMAIN, type Domain, findDomain } from "./config.ts";
 import { OrcError, UsageError } from "./errors.ts";
@@ -30,11 +31,22 @@ export async function runPersona(args: string[], { config, print }: Context): Pr
 }
 
 /** Builds the text that a session gets in its system prompt: base, domain, overlay, memory index. */
-export function composePersona(home: string, domain: Domain, role: Role): string {
+export function composePersona(home: string, domain: Domain, role: Role, board?: BoardMember): string {
   const base = readFileSync(join(BASES, `base-${role}.md`), "utf8");
   // This text describes the commands of orc, so it is here and not in the home of orc.
   const special = domain.name === CONFIG_DOMAIN && role === "lead" ? readFileSync(join(BASES, `${CONFIG_DOMAIN}.md`), "utf8") : undefined;
-  return `${joinParts([base, special, configSection(domain, role, readOverlay(home, domain.name)), memorySection(home, domain.name)])}\n`;
+  return `${joinParts([base, special, board && boardSection(board), configSection(domain, role, readOverlay(home, domain.name)), memorySection(home, domain.name)])}\n`;
+}
+
+/** The board of a worker, and the other workers that are on it at its start. */
+export interface BoardMember {
+  board: string;
+  others: string[];
+}
+
+function boardSection({ board, others }: BoardMember): string {
+  const values: Record<string, string> = { board, others: others.length > 0 ? others.join(", ") : "nobody yet", maxPost: String(MAX_POST), maxPosts: String(MAX_POSTS) };
+  return readFileSync(join(BASES, "worker-board.md"), "utf8").replace(/\{(\w+)\}/g, (match, name: string) => values[name] ?? match);
 }
 
 /** The part of the text that comes from the domain file and the overlay. */

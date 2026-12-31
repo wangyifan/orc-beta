@@ -23,10 +23,12 @@ export interface Mail {
   body: string;
   subject?: string | undefined;
   replyTo?: string | undefined;
+  /** The session in whose chat on the page the user wrote it. */
+  chat?: string | undefined;
 }
 
 /** Puts mail of the user or of a lead into the inbox of another lead. */
-export async function sendMail(context: Context, { to, body, subject, replyTo }: Mail): Promise<void> {
+export async function sendMail(context: Context, { to, body, subject, replyTo, chat }: Mail): Promise<void> {
   const { config, env, print } = context;
   // Mail is the only way to reach another domain, so the scope of the session does not apply.
   if (!Object.hasOwn(config.allDomains, to)) {
@@ -37,7 +39,8 @@ export async function sendMail(context: Context, { to, body, subject, replyTo }:
 
   checkText(body);
   if (subject !== undefined && !/^[^\x00-\x1f\x7f]+$/.test(subject)) throw new OrcError("the subject must be one line of text");
-  const id = putMessage(config.home, to, LEAD, { from: config.scope ?? "user", subject, body, reply_to: replyTo });
+  if (replyTo !== undefined && !/^[\w-]+$/.test(replyTo)) throw new OrcError("--reply-to needs the id of a message");
+  const id = putMessage(config.home, to, LEAD, { from: config.scope ?? "user", subject, chat, body, reply_to: replyTo });
   print(`queued mail ${id} for ${to}/${LEAD}`);
   if (!hasLead(config.home, to)) context.warn(`${to} has no lead now, so the mail waits for "orc lead start ${to}"`);
   await warnWithoutDaemon(context);

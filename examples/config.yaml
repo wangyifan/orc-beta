@@ -11,6 +11,8 @@ worker:
 web:
   port: 4680
   bind: [127.0.0.1]
+  # The file with the token for the login. Without the key, it is web-token in ~/.orc.
+  # token_file: ~/.orc/web-token
   # Sound files of your own (WAV, MP3, M4A, AAC or OGG, at most 1 MB). Without a key, the page has its own sound.
   # sounds:
   #   question: ~/.orc/sounds/question.wav    # a session needs an answer, or a lead stopped with an error

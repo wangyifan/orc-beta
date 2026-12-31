@@ -4,7 +4,6 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { hookEvents, type HookInput, runHook } from "../src/hook.ts";
-import { runNew } from "../src/new.ts";
 import { runRm } from "../src/sessions.ts";
 import { sessionSettings } from "../src/settings.ts";
 import { LEAD, readState, type Role, sessionFiles, writeState } from "../src/state.ts";
@@ -15,7 +14,7 @@ let file: string;
 
 beforeEach(async () => {
   f = new Fixture();
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
   file = sessionFiles(f.home, "web", "t").state;
 });
 
@@ -172,7 +171,7 @@ test("the settings call the CLI for each event, and the CLI exits with 0 and pri
   const command = settings.hooks.Stop?.[0]?.hooks[0]?.command ?? "";
   const source = command.replace("/src/cli.js", "/src/cli.ts"); // The tests run without a build.
   assert.notEqual(source, command);
-  const run = (input: string) => execFileSync("sh", ["-c", source], { input, env: sessionEnv(), encoding: "utf8" });
+  const run = (input: string) => execFileSync("sh", ["-c", source], { input, env: { ...sessionEnv(), NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE }, encoding: "utf8" });
   assert.equal(run('{"last_assistant_message":"hi"}'), "");
   assert.deepEqual(activity(), ["done", "hi"]);
   assert.equal(run("not json"), "");
@@ -203,10 +202,19 @@ test("only the settings of a lead have the hooks for a compaction", () => {
   assert.ok(settings.hooks.PreCompact);
 });
 
+test("each write of the state gives another value, also if nothing else changes", () => {
+  hook("Interrupt");
+  const { write, ...before } = readState(file);
+  hook("Interrupt");
+  const { write: next, ...after } = readState(file);
+  assert.deepEqual(after, before);
+  assert.ok(write && next && write !== next);
+});
+
 test("each compaction of a lead gives one text for the summary and one after it, and changes no status", () => {
   const state = addLead();
-  const before = readFileSync(state, "utf8");
   for (const trigger of ["auto", "manual"]) {
+    const before = readFileSync(state, "utf8");
     assert.match(printed("lead", "PreCompact", JSON.stringify({ trigger })), /section "Facts for the memory"/);
     assert.match(printed("lead", "SessionStart", '{"source":"compact"}'), /^\[orc\] .*compacted[^]*"Facts for the memory"/);
     assert.equal(readFileSync(state, "utf8"), before);

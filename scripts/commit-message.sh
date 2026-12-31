@@ -42,7 +42,10 @@ The scope and the "!" are optional. The type decides the next version:
 
   feat                                    something new that a user notices: 0.1.0 to 0.2.0
   fix, perf                               a repair or more speed that a user notices: 0.1.0 to 0.1.1
-  docs, test, refactor, build, ci, chore  a user notices nothing: no release
+                                          Also a change of README.md, docs/ or examples/ that a reader
+                                          notices: fix(readme), fix(docs)
+  docs, test, refactor, build, ci, chore  a user or reader notices nothing: no release
+                                          docs is for .claude/, CLAUDE.md and comments in the code
   feat!, fix!                             a user must change something: 0.1.0 to 0.2.0
                                           Or add a footer: BREAKING CHANGE: <what to change>
 

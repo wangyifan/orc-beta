@@ -1,9 +1,10 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { PresentAccount } from "../account.ts";
 import type { Context } from "../commands.ts";
-import { loadConfig, SOUNDS, type WebConfig } from "../config.ts";
+import { findDomain, loadConfig, SOUNDS, type WebConfig } from "../config.ts";
 import { OrcError } from "../errors.ts";
 import { findSession } from "../sessions.ts";
+import { LEAD } from "../state.ts";
 import type { Tmux } from "../tmux.ts";
 import { findUpload, saveUpload } from "../uploads.ts";
 import { ACTIONS, QUERIES } from "./actions.ts";
@@ -54,7 +55,7 @@ export function createWebServer({ home, web, tmux, env, account, log }: WebOptio
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.setHeader("Referrer-Policy", "no-referrer");
 
-    const token = readToken(tokenFile);
+    const token = readToken(tokenFile, home);
     if (path === "/login" && method === "POST") return logIn(token, request, response);
     if (!isLoggedIn(token, request) && !["/login", "/style.css", "/icon.svg", "/vendor/geist.woff2"].includes(path)) {
       if (path.startsWith("/api/")) return sendError(response, 401, "log in first");
@@ -129,7 +130,10 @@ export function createWebServer({ home, web, tmux, env, account, log }: WebOptio
   /** Saves the body of the request as a file. It is not an action, because it has another limit and no JSON. */
   async function receiveUpload(request: IncomingMessage, query: URLSearchParams): Promise<UploadResult> {
     const context: Context = { ...makeContext(), print: () => {}, warn: () => {} };
-    const session = await findSession(context, [query.get("session") ?? ""]);
+    const id = query.get("session") ?? "";
+    const domain = /^([^/]+)\/lead$/.exec(id)?.[1];
+    // A lead does not have to run: its mail waits for the next start.
+    const session = domain === undefined ? await findSession(context, [id]) : { domain: findDomain(context.config, domain).name, name: LEAD, state: undefined };
     const content = await readBody(request, MAX_FILE_BYTES);
     return { file: saveUpload(home, session, query.get("name") ?? "", content) };
   }
@@ -160,7 +164,7 @@ export function createWebServer({ home, web, tmux, env, account, log }: WebOptio
     const { pathname, searchParams } = new URL(request.url ?? "/", "http://localhost");
     let isAllowed = false;
     try {
-      isAllowed = pathname === "/api/terminal" && isLoggedIn(readToken(tokenFile), request) && isSameOrigin(request);
+      isAllowed = pathname === "/api/terminal" && isLoggedIn(readToken(tokenFile, home), request) && isSameOrigin(request);
     } catch (error) {
       log(`error: ${(error as Error).message}`);
     }

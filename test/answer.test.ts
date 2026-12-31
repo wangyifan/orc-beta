@@ -5,6 +5,7 @@ import { describe, test } from "node:test";
 import { runApprove } from "../src/approve.ts";
 import { runNew } from "../src/new.ts";
 import { readState, sessionFiles, type SessionState, updateActivity } from "../src/state.ts";
+import { withFastClock } from "./clock.ts";
 import { FakeField } from "./fake-field.ts";
 import { Fixture } from "./fixture.ts";
 
@@ -18,7 +19,6 @@ interface Tools {
   state: () => SessionState;
 }
 
-/** Each test has its own home, because they run at the same time: some of them wait for 3 s or more. */
 function example(name: string, run: (tools: Tools) => Promise<void>): void {
   test(name, async () => {
     const f = new Fixture();
@@ -32,14 +32,14 @@ function example(name: string, run: (tools: Tools) => Promise<void>): void {
         updateActivity(file, { status: "waiting", reason: "permission", message: "Approve the plan" });
         return field;
       };
-      await run({ approve: (...args) => f.run(runApprove, "t", ...args), openPlan, state: () => readState(file) });
+      await withFastClock(() => run({ approve: (...args) => f.run(runApprove, "t", ...args), openPlan, state: () => readState(file) }));
     } finally {
       f.dispose();
     }
   });
 }
 
-describe("an answer in a text field", { concurrency: true }, () => {
+describe("an answer in a text field", () => {
   example("writes an answer into the text field, with new lines and all first letters, and sends it", async ({ approve, openPlan, state }) => {
     for (const text of ["Add a step.\n\n1. 中文\n2. more", "/help", "!ls", "#a", "-", "?", "y".repeat(2_000), "line\n".repeat(90) + "end"]) {
       const field = openPlan();

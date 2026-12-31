@@ -29,6 +29,7 @@ const FILES: Record<string, string> = {
   // The page and the server share these modules.
   "/web/filetype.js": "dist/web/filetype.js",
   "/web/heard.js": "dist/web/heard.js",
+  "/web/quotes.js": "dist/web/quotes.js",
   "/web/shared.js": "dist/web/shared.js",
   "/vendor/geist.woff2": "node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2",
   "/vendor/marked.js": "node_modules/marked/lib/marked.esm.js",

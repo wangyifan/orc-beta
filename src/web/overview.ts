@@ -14,6 +14,7 @@ import { readTitle } from "../title.ts";
 import { toolName } from "../tools.ts";
 import type { Avatars, Look } from "./avatar.ts";
 import type { DialogView, DomainView, Overview, SessionView } from "./api.ts";
+import { listBoards } from "./boards.ts";
 import { readOrder } from "./order.ts";
 import { arrange } from "./shared.ts";
 
@@ -35,6 +36,7 @@ async function readDomain(context: Reader, { name, displayName, maxWorkers }: Do
   const presents = await readPresents(context, sessions);
   const views = presents.map((present, i) => viewSession(context, sessions[i]!, present));
   const { home } = context.config;
+  const boards = listBoards(home, name, new Map(sessions.flatMap((session) => (session.state ? [[session.name, session.state]] : []))));
   const [written, asked] = [readHandoff(home, name)?.written, readRequest(home, name)];
   return {
     ...{ name, displayName, maxWorkers, avatar: look?.avatar?.version, avatarColor: look?.color },
@@ -42,6 +44,7 @@ async function readDomain(context: Reader, { name, displayName, maxWorkers }: Do
     handoff: (written ?? asked) === undefined ? undefined : { written, asked },
     lead: views.find((view) => view.name === LEAD),
     workers: views.filter((view) => view.name !== LEAD),
+    ...(boards.length > 0 && { boards }),
   };
 }
 
@@ -50,7 +53,7 @@ function viewSession({ config: { home }, env }: Reader, { domain, name, state }:
     ...{ id: `${domain}/${name}`, name, title: state && readTitle(env, state), role: state?.role, ...present },
     tool: tool && toolName(tool),
     result: state && resultOf(state),
-    ...(state?.role === "worker" && { repo: state.repo, branch: state.branch }),
+    ...(state?.role === "worker" && { repo: state.repo, branch: state.branch, board: state.board }),
     user: readControl(home, domain, name) !== undefined,
     held: name === LEAD ? 0 : readMessages(home, domain, name).length,
     dialog: dialog && viewDialog(dialog),

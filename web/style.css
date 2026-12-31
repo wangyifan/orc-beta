@@ -1346,6 +1346,11 @@ main {
   line-height: 1;
 }
 
+/* Not a part of a text that the user copies or quotes. */
+.below {
+  user-select: none;
+}
+
 .below .icon {
   width: 12px;
   height: 12px;
@@ -1460,6 +1465,13 @@ main {
   overflow-wrap: anywhere;
 }
 
+/* Where the user wrote a message that came as mail. */
+.prompt .origin {
+  display: block;
+  margin-bottom: var(--s1);
+  overflow-wrap: anywhere;
+}
+
 .prompt .files {
   display: flex;
   flex-wrap: wrap;
@@ -1537,6 +1549,151 @@ main {
   font-size: var(--small);
 }
 
+/*
+ * The button that quotes a message. It stands in the gap above the message and reaches only into the space above and below
+ * a line, so it covers no letter. It has no place of its own, so nothing moves when it shows.
+ */
+.prompt,
+.answer {
+  position: relative;
+}
+
+.quote {
+  position: absolute;
+  top: -19px;
+  right: 0;
+  width: 32px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--float);
+  color: var(--soft);
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.quote:hover {
+  color: var(--ink);
+}
+
+.tab:not(.can-quote) .quote {
+  display: none;
+}
+
+.quote:focus-visible,
+.tapped > .quote {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  :is(.prompt, .answer):hover > .quote {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* The button for a selected text, next to it (see selection.ts) or in the line above the text field. */
+.quote-near,
+.quote-line {
+  display: none;
+  user-select: none;
+}
+
+@media (hover: hover) {
+  .can-quote .quote-near {
+    position: absolute;
+    z-index: 1;
+    display: block;
+    height: 24px;
+    min-height: 0;
+    padding: 0 var(--s2);
+    border: 1px solid var(--line);
+    background: var(--float);
+    font-size: var(--small);
+    line-height: 22px;
+  }
+}
+
+@media (hover: none) {
+  .turn-word .quote-line {
+    display: block;
+    float: left;
+    margin-left: var(--s4);
+    background: var(--primary);
+    color: var(--on-primary);
+  }
+}
+
+/* A quote: above the text of a prompt, and above the text field. */
+.quoted {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  gap: 0;
+  width: 100%;
+  min-height: 0;
+  margin-bottom: var(--s2);
+  padding: var(--s1) var(--s3);
+  border-radius: var(--r2);
+  background: var(--raised);
+  color: var(--soft);
+  font-size: var(--small);
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+}
+
+:is(.quoted, .quotes) .head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+:is(.quoted, .quotes) .icon {
+  width: 12px;
+  height: 12px;
+}
+
+:is(.quoted, .quotes) b {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+:is(.quoted, .quotes) .text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* The original of a quote, for two seconds after the jump. */
+.marked {
+  border-radius: var(--r2);
+  outline: 2px solid var(--own);
+  outline-offset: 6px;
+  animation: mark 2s ease-in;
+}
+
+.prompt.marked {
+  border-radius: var(--r3);
+  outline-offset: 2px;
+}
+
+@keyframes mark {
+  to {
+    outline-color: transparent;
+  }
+}
+
 .failed,
 .tool.failed i {
   color: var(--error-text);
@@ -1550,6 +1707,11 @@ main {
  */
 .talk {
   container-type: inline-size;
+}
+
+/* The button next to a selection scrolls with the text. */
+.talk > .scroll {
+  position: relative;
 }
 
 .minimap {
@@ -1947,7 +2109,8 @@ tr:last-child td {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .turn-word i {
+  .turn-word i,
+  .marked {
     animation: none;
   }
 }
@@ -1968,6 +2131,7 @@ tr:last-child td {
 }
 
 .composer {
+  position: relative;
   display: block;
   /* Shows only with the focus. */
   border: 1px solid transparent;
@@ -1982,6 +2146,176 @@ tr:last-child td {
 .composer.drop {
   border-color: var(--ink);
   border-style: dashed;
+}
+
+/* The leads that get the next message in place of the session of the chat. */
+.composer .recipients {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  padding: var(--s3) var(--s3) 0 var(--s4);
+  color: var(--soft);
+}
+
+.recipients ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  min-width: 0;
+  max-height: 15dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.recipients li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  padding-left: var(--s3);
+  border-radius: var(--r2);
+  background: var(--lifted);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.recipients li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recipients button,
+.recipients button:hover:not(:disabled) {
+  min-width: 32px;
+  min-height: 28px;
+  padding: 0;
+  background: none;
+  color: var(--soft);
+}
+
+.recipients button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+/* The leads that "@" offers. The script knows how much of the page is free above the field, also with the keyboard of a phone. */
+.lead-list {
+  --avatar: 28px;
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + var(--s1));
+  left: 0;
+  width: min(26rem, 100%);
+  max-height: min(21rem, var(--room, 21rem));
+  margin: 0;
+  padding: var(--s1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--float);
+  list-style: none;
+}
+
+.lead-list li {
+  --under: var(--float);
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 40px;
+  padding: var(--s1) var(--s3) var(--s1) var(--s2);
+  border-radius: calc(var(--r3) - var(--s1));
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.lead-list li[aria-selected="true"] {
+  --under: var(--active);
+  background: var(--active);
+}
+
+/* A click always hits the row, also if its content changes between the press and the release. */
+.lead-list li > * {
+  pointer-events: none;
+}
+
+.lead-list li[data-status="exited"] .avatar img {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.lead-list .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lead-list li > small {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The quotes of the next prompt. With many of them, the list scrolls. */
+.quotes {
+  display: grid;
+  gap: var(--s1);
+  max-height: 25dvh;
+  margin: 0;
+  padding: var(--s3) var(--s3) 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.quotes:empty {
+  display: none;
+}
+
+.quotes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: var(--s1) 0 var(--s1) var(--s3);
+  border-radius: var(--r2);
+  background: var(--lifted);
+  color: var(--soft);
+  font-size: var(--small);
+}
+
+.quotes .text {
+  -webkit-line-clamp: 1;
+}
+
+.quotes i {
+  font-style: normal;
+}
+
+.quotes button,
+.quotes button:hover:not(:disabled) {
+  grid-area: 1 / 2 / 3;
+  min-width: 36px;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  color: var(--soft);
+}
+
+.quotes button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+/* All parts together leave a place for the chat, also with quotes, files and a long text. */
+.composer:has(.quotes li) .attachments {
+  max-height: 15dvh;
+}
+
+.composer:has(.quotes li) textarea {
+  max-height: 25dvh;
 }
 
 /* The files of the next prompt. */
@@ -2133,6 +2467,89 @@ tr:last-child td {
   .keys {
     display: flex;
   }
+}
+
+/* The board that several workers share. Its head stays, and only the posts scroll. */
+
+.board-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2) var(--s4);
+  padding: var(--s3) var(--s5);
+  border-bottom: 1px solid var(--line);
+}
+
+.board-head h2 {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--large);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-head select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--control);
+  padding: 0 var(--s2);
+  border: 0;
+  border-radius: var(--r2);
+  background: var(--lifted);
+  color: var(--ink);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.board-head span {
+  flex: none;
+  color: var(--soft);
+}
+
+/* One grid for all posts, so that the texts start at the same place. */
+.posts {
+  display: grid;
+  grid-template-columns: auto fit-content(15rem) minmax(0, 1fr);
+  gap: var(--s2) var(--s4);
+}
+
+.posts article {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.posts h3 {
+  grid-column: 1 / -1;
+  margin: var(--s3) 0 var(--s2);
+  color: var(--soft);
+  font-size: var(--small);
+  font-weight: 500;
+}
+
+.posts article:first-child h3 {
+  margin-top: 0;
+}
+
+.posts .clock {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.posts strong {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.posts p {
+  max-width: 48rem;
+  overflow-wrap: anywhere;
+}
+
+.bar nav small {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
 }
 
 /* The changes of a worker. */
@@ -2758,6 +3175,11 @@ label > * {
   width: min(28rem, 100vw - 1.5rem);
 }
 
+/* Above the text field of the chat, with its normal height. Otherwise a notice covers the button that sends. */
+body:has(.talk) .notices {
+  bottom: 128px;
+}
+
 .notice {
   display: flex;
   align-items: start;
@@ -2976,6 +3398,24 @@ body.login {
     top: calc(-1 * var(--s4));
   }
 
+  .board-head {
+    padding: var(--s2) var(--s4);
+  }
+
+  /* The text gets the whole width, below the time and the sender. */
+  .posts {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--s4) var(--s3);
+  }
+
+  .posts article {
+    row-gap: var(--s1);
+  }
+
+  .posts p {
+    grid-column: 1 / -1;
+  }
+
   .scroll:has(+ .answer-area > .turn-word:not([hidden])) {
     padding-bottom: 0;
   }
@@ -2984,10 +3424,18 @@ body.login {
     padding: var(--s2) var(--s3) calc(var(--s3) + env(safe-area-inset-bottom));
   }
 
-  .notices {
+  .notices,
+  body:has(.talk) .notices {
     top: var(--s3);
     right: var(--s3);
     bottom: auto;
+  }
+}
+
+/* No place for the tabs and the number of posts. */
+@media (max-width: 374px) {
+  .bar nav small {
+    display: none;
   }
 }
 
@@ -3019,6 +3467,8 @@ body.login {
 
   .bar nav a {
     display: grid;
+    grid-auto-flow: column;
+    gap: var(--s1);
     place-content: center;
     min-height: var(--control);
     padding-block: 0;
@@ -3058,9 +3508,25 @@ body.login {
     background-clip: content-box;
   }
 
-  .attachments button,
-  .attachments button:hover:not(:disabled) {
+  :is(.attachments, .quotes, .recipients) button,
+  :is(.attachments, .quotes, .recipients) button:hover:not(:disabled) {
     min-width: var(--control);
+  }
+
+  .recipients button,
+  .recipients button:hover:not(:disabled) {
+    min-height: 40px;
+  }
+
+  .lead-list li {
+    min-height: 48px;
+  }
+
+  /* The larger place reaches to the right edge of the window. The button is only there after a tap on its message. */
+  .quote::after {
+    content: "";
+    position: absolute;
+    inset: -11px -12px -11px -4px;
   }
 }
 

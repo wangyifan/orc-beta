@@ -9,7 +9,7 @@ You can do the steps again at any time. Each step first looks at what is there, 
 ## Rules
 
 1. **Do not run `sudo`.** Give the user the exact command for their own terminal, and wait.
-2. **Do not answer a question of Claude Code for the user.** This applies to the login, the question about trust in a folder, and permission prompts.
+2. **Do not answer a question of Claude Code for the user.** This applies to the login, the question about trust in a folder, permission prompts, and each question about a setting.
 3. **Do not start Claude Code in a mode that skips permissions, and do not add permission rules** that the user did not ask for.
 4. **Do not print the token of the web UI**, in the chat or in a log. Do not read its file.
 5. If a command is refused or fails and this page has no answer, stop and tell the user. Do not find a way around it.
@@ -68,6 +68,7 @@ Say in the same message:
 - what is missing on the computer, and the `sudo` command from step 3. If step 1 said `systemd: yes` and `Linger=no`, or nothing about linger, add `sudo loginctl enable-linger <their user name>`. The user leaves it out if they do not want orc at boot.
 - that you will install orc in `~/orc`, with its data in `~/.orc`
 - that you will start the lead `orc-assistant` at the end. It is a Claude Code session with the login of the user, and it does nothing until the user writes to it. The user then tells it which projects need a lead.
+- that each lead and each worker is a full Claude Code session, so it counts toward the limits of their Claude subscription, or toward their API costs. More workers at the same time use them up faster.
 
 ## 3. Requirements
 
@@ -105,16 +106,18 @@ If the user cannot use `sudo`, give them the command for their admin. Until then
 curl -fsSL https://claude.ai/install.sh | bash
 ```
 
-If it says that `~/.local/bin` is not in PATH, add the line that it shows to `~/.bashrc` or `~/.zshrc`. If there is no login, tell the user: "Open a new terminal, run `claude`, and finish the first start and the login. Then type `/exit` and tell me." Claude Code can ask there if they trust the folder: that is their decision. Only step 7 needs the login, so do the steps before it in the meantime.
+Your shell has `~/.local/bin` on PATH from step 1, so the installer does not say if the terminals of the user lack it. Run the check of a new terminal at the end of step 4 now. If it prints no path for `claude`, add the line that is named there. `orc` is still missing.
+
+If there is no login, tell the user: "Open a new terminal, run `claude`, and finish the first start and the login. Then type `/exit` and tell me." Claude Code can ask there if they trust the folder: that is their decision. Only step 7 needs the login, so do the steps before it in the meantime.
 
 ## 4. Build orc
 
 All agents run from this directory later. Do not use `/tmp`, and do not move the directory after this step. If `~/orc` is there, also from an archive, the first line of the next block does nothing.
 
-If the user has orc as an archive and `~/orc` is not there, unpack it first. The archive has one directory with the version in its name, and `--strip-components 1` leaves it out:
+If the user has orc as an archive and `~/orc` is not there, unpack it first, with the real path of the archive. It has one directory with the version in its name, and `--strip-components 1` leaves it out:
 
 ```bash
-mkdir ~/orc && tar xzf orc-0.2.0.tgz -C ~/orc --strip-components 1
+mkdir ~/orc && tar xzf orc-<version>.tgz -C ~/orc --strip-components 1
 ```
 
 Then, in each case:
@@ -130,7 +133,8 @@ The last line must be `usage: orc <command> [args]`. If not:
 |---|---|
 | `could not read Username` or `Repository not found` | The user has no access to the repo. Stop and say so. |
 | `EBADENGINE` | `node` is older than 24. Do the part "Node" of step 3. |
-| `g++: No such file or directory`, or `gyp ERR! find Python` | A package of step 3 is missing. |
+| `npm: No such file or directory` | Some systems have Node and npm in two packages. Do the part "Node" of step 3. |
+| `g++: No such file or directory`, `not found: make`, or `gyp ERR! find Python` | A package of step 3 is missing. |
 
 Then put `orc` on PATH:
 
@@ -227,7 +231,8 @@ sleep 5; orc ls
 |---|---|
 | `waiting (input)` | Normal at the first start. Claude Code asks the user if they trust the folder `~/.orc/orc-config`. `orc approve orc-config/lead` shows the question. |
 | `waiting (idle)` or `done` | The lead is ready. |
-| `exited`, or no line | Claude Code ended, for example after the answer "No, exit". If the user agrees, run `orc lead start orc-config` again. If it ends again, ask the user to run `claude` in `~/.orc/orc-config` and to tell you what they see. |
+| `starting` | Look again after 10 s. If it stays, `orc approve orc-config/lead` shows what Claude Code waits for. |
+| `exited`, or no line | Claude Code ended, for example after the answer "No, exit". The daemon starts the lead again within about a minute, and then the question is back. If the user does not want the lead, run `orc lead stop orc-config`. If the lead ends again without an answer, ask the user to run `claude` in `~/.orc/orc-config` and to tell you what they see. |
 
 If the status is `waiting (input)`, ask the user to answer, and wait. They can do it on the page (step 8), or in a terminal:
 
@@ -236,7 +241,7 @@ orc approve orc-config/lead      # shows the question and its options
 orc approve orc-config/lead 2    # "Yes, I trust this folder"
 ```
 
-After the answer, `orc approve orc-config/lead` fails with `shows no dialog that orc can read`. This is correct.
+Claude Code can ask more after that, for example about autocompact or the permission mode. Run `orc approve orc-config/lead` again after each answer, and let the user answer these questions too. When it fails with `shows no dialog that orc can read`, no question is open.
 
 If `orc approve` shows "Choose the text style" or a login, Claude Code is not set up yet. Do the part "Claude Code" of step 3, then run `orc lead stop orc-config` and `orc lead start orc-config`.
 
@@ -248,7 +253,7 @@ Tell the user, with the real values:
 
 - **The page**: http://127.0.0.1:4680. If the user works over SSH, they first run `ssh -L 4680:127.0.0.1:4680 <this computer>` on their own computer.
 - **The token**: it is in `~/.orc/web-token`. They show it in their own terminal with `cat ~/.orc/web-token`. It gives full control of the agents, so they must not share it.
-- **What is where**: orc in `~/orc`, all data in `~/.orc`, the limit of 4 workers at the same time, and what else you installed or changed (Node, Claude Code, a line in `~/.bashrc`, linger).
+- **What is where**: orc in `~/orc`, all data in `~/.orc`, the limit of 4 workers at the same time (`max_workers_total`), and what else you installed or changed (Node, Claude Code, a line in `~/.bashrc`, linger).
 - **What to do now**: open the page, select `orc-assistant`, and answer the question about trust if it is open. Then write to it: "Add a lead for ~/projects/web-app", with the path of their own repo. The lead looks at the repo and proposes the rest. Claude Code can ask before the lead reads the repo. The user approves the result with "Approve" and starts the new lead with "Start". That lead gets the work, and it asks about trust one time too, as the first worker of each repo does.
 - **A later change of the config**, such as one more project or worker: the user tells `orc-assistant`. In commands, its name is `orc-config`.
 - **How to stop**: `orc lead stop orc-config` stops the lead. `orc service remove`, or `tmux -L orcd kill-server`, stops the page and the daemon.
@@ -283,7 +288,7 @@ If it is this orc, first do the checks of steps 5, 6 and 7, without `orc init`. 
 - **A repair**: do only the step whose check failed. If one of the two services does not run, start only that one.
 - **One more project**: the user tells `orc-assistant`, for example "Add a lead for ~/projects/web-app", and approves the result. In an older installation, the page can show this lead as `orc-config`.
 - **`~/.orc/domains/orc-config.yaml` is missing**: offer to add `orc-assistant`. After a yes, run `orc init` and `orc lead start orc-config`. `orc init` changes no file that is there. If it is an `unknown command`, orc needs an update first. The services and the other leads need no restart.
-- **An update**: ask first. Then see "Update orc" in the [runbook](runbook.md#runbook). Without `.git` in its directory, orc came [as an archive](runbook.md#update-orc-from-an-archive).
+- **An update**: ask first, and say that each lead needs a restart after it. Then follow [Update orc](runbook.md#update-orc). Without `.git` in its directory, orc came [as an archive](runbook.md#update-orc-from-an-archive).
 
 ## Remove orc
 
@@ -295,4 +300,4 @@ Do this only if the user asks. **The last step deletes the worktrees, and all wo
 4. Run `npm unlink -g tmux_orca`, or remove `~/.local/bin/orc`.
 5. After a yes of the user, remove `~/.orc` and `~/orc`.
 
-Branches `orc/<domain>/<task>` with work that is not merged stay in the repos. Node, Claude Code and linger stay too.
+Branches `orc/<domain>/<task>` with work that is not merged stay in the repos. Node, Claude Code, linger and the conversations of the agents in `~/.claude/projects/` stay too.

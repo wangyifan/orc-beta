@@ -1,10 +1,12 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { nextDelivery } from "./board.ts";
 import { readControl, takeControl, userInstruction } from "./control.ts";
 import { tellLead } from "./mailbox.ts";
 import { type Activity, type ContextWindow, readState, type Role, sessionFiles, type SessionState, updateActivity } from "./state.ts";
 import { firstQuestion, planTitle, toolName } from "./tools.ts";
 import { hasJustMoved, noteConversation } from "./transcript.ts";
+import { shortQuote, splitQuotes } from "./web/quotes.ts";
 
 /** The fields that orc reads from the hook input of Claude Code. */
 export interface HookInput {
@@ -166,6 +168,8 @@ export function runHook(
     }
     const pid = Number(env.CLAUDE_PID) || undefined;
     noteConversation(files, { event, source: input.source, pid }, input.transcript_path);
+    // Last, so that a problem with the board stops nothing else. After noteInstruction, which can give the control to the user.
+    if (current.role === "worker" && current.board !== undefined) printPosts(home, domain, session, current.board, event, input, print);
     return changed;
   } catch (error) {
     logHookError(home, `${event} ${domain}/${session}: ${(error as Error).message}`);
@@ -200,8 +204,35 @@ function noteInstruction(home: string, domain: string, session: string, prompt: 
   if (!instruction) return;
   takeControl(home, domain, session, true);
   const label = `${domain}/${session}`;
-  tellLead(home, domain, { subject: `the user wrote to ${label}`, body: shorten(instruction.text, label), quiet: true });
+  tellLead(home, domain, { subject: `the user wrote to ${label}`, body: copyOf(instruction.text, label), quiet: true });
   if (instruction.typed) print(TYPED_PROMPT);
+}
+
+/** The words of the user come first, so that no long quote cuts them off. The lead only needs to know what they are about. */
+function copyOf(instruction: string, label: string): string {
+  const { quotes, text } = splitQuotes(instruction);
+  if (quotes.length === 0) return shorten(text, label);
+  const names = { agent: label, user: "the user", lead: "you", orc: "orc" };
+  const list = quotes.map(shortQuote).map(({ from, time, text }) => `- ${names[from]}, ${time}: "${text}"`);
+  return [shorten(text, label), "", "The user quoted these earlier messages:", ...list].join("\n");
+}
+
+/**
+ * Gives the new posts of the board to Claude, also in the middle of a turn. A subagent also runs the hooks, but it is not
+ * the one that has to know them.
+ */
+function printPosts(home: string, domain: string, session: string, board: string, event: string, input: HookInput, print: (text: string) => void): void {
+  if ((event !== "PostToolBatch" && event !== "UserPromptSubmit") || input.agent_id !== undefined) return;
+  try {
+    const delivery = nextDelivery(home, domain, session, board);
+    if (!delivery) return;
+    const { text, confirm } = delivery;
+    // At the start of a turn, plain text is context for Claude too, and the line about a typed prompt can stand before it.
+    if (text !== undefined) print(event === "UserPromptSubmit" ? text : JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: text } }));
+    confirm();
+  } catch (error) {
+    logHookError(home, `${event} ${domain}/${session}: board ${board}: ${(error as Error).message}`);
+  }
 }
 
 /** Only the user can answer a permission prompt or a question, so the lead does not hear of those. */

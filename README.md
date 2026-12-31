@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/hero.png" alt="The web UI of orc: six leads with their pictures in the left column, the five workers of the lead “shop” below it, and the chat in which this lead starts a worker, reads its result and reports to the user" width="960" />
+  <img src="docs/assets/hero.png" alt="The web UI of orc: six leads with their pictures in the left column, the five workers of the lead “shop” below it, the usage limits at the bottom, and the chat in which this lead starts a worker, reads its result and reports to the user" width="960" />
 </p>
 
 ## Features
@@ -114,6 +114,20 @@ See all changes of a branch, also those without a commit. Select lines, write no
 <tr>
 <td width="50%" valign="middle">
 
+### "@" and quotes
+
+Type "@" in any chat to send your message to another lead. Quote an earlier message, or a part of it, so that the lead knows what you mean. Quotes also work in the chat that is open.
+
+[Docs →](docs/web-ui.md#a-message-to-another-lead)
+
+</td>
+<td width="50%">
+  <img src="docs/assets/to-another-lead.png" alt="The chat of the lead “docs”: the message in the text field goes to the lead “mobile” and quotes the last answer of “docs”" width="100%" />
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
 ### Memory in plain files
 
 A lead keeps the facts of its project in Markdown files that you can read and edit. If all projects need a fact, the lead proposes it, and you approve or reject it.
@@ -143,48 +157,63 @@ A long conversation loses details. Ask the lead for a handoff, edit it, and star
 
 **Also in the box:**
 
-- **[Files in a prompt](docs/web-ui.md#files-in-a-prompt)**: add images, PDFs and text files to a prompt in the chat.
-- **[Slack pings](docs/status-and-pings.md)**: get a message when a session is done, needs you, or stops with an error.
-- **[Sounds](docs/web-ui.md#sounds-of-your-own)**: the page rings when a session needs you and when a lead is done. You can use your own sound files.
-- **[Dark and light theme](docs/web-ui.md)**: the page follows your system, or the choice that you make with a button.
-- **[Recovery](docs/runbook.md#runbook)**: after a crash or a reboot, the daemon starts the leads again, and they continue their conversations.
-- **[Model and effort](docs/config.md#model-and-effort-of-workers)**: set a default for all workers, for one project, or for one task.
-- **[Personas](docs/personas-and-memory.md#personas)**: give the agents of a project a goal and your own notes, without a change in its repo.
-- **[Config by chat](docs/config.md#changes-with-a-draft)**: tell the lead `orc-assistant` which project to add or what to change. It drafts the config and the personas, and you approve the diff.
-- **[Mail between leads](docs/leads.md)**: the lead of one project can ask the lead of another one for something.
-- **[Names](docs/tasks.md)**: `/rename` gives a worker a name that you recognize.
-- **[Pictures of the leads](docs/web-ui.md#pictures-of-the-leads)**: each lead gets one of ten robots automatically, or a picture that you choose: a robot, one of ten flowers or your own file. A large preview opens when the mouse is over the picture.
-- **[Env files](docs/tasks.md)**: orc copies the ignored files that you name, such as `.env.local`, into each new worktree. It refuses a file that git does not ignore.
-- **[Cleanup](docs/tasks.md)**: `orc gc` removes old workers whose work is merged, and keeps those with work that you could lose.
-- **[A command for everything](docs/tasks.md)**: what you do with an agent in the page, you can also do with an `orc` command.
+- **[Config by chat](docs/config.md#changes-with-a-draft)**: tell the lead `orc-assistant` what to change, and approve its diff.
+- **[Files in a prompt](docs/web-ui.md#files-in-a-prompt)**: add images, PDFs, text, HTML, Office and ZIP files.
+- **[Slack pings](docs/status-and-pings.md)**: get a message when a session is done, needs you, or has an error.
+- **[Recovery](docs/runbook.md#runbook)**: after a crash or a reboot, the leads continue their conversations.
+- **[Model and effort](docs/config.md#model-and-effort-of-workers)**: set them for all workers, one project, or one task.
+- **[Env files](docs/tasks.md)**: orc copies ignored files that you name, such as `.env.local`, into each new worktree.
+- **[Cleanup](docs/tasks.md)**: `orc gc` removes old workers whose work is merged.
+- **[A command for everything](docs/tasks.md)**: what you do with an agent in the page also works with `orc`.
 
-## How it works
+## How the swarm works
 
-```
-┌────────────────────────────────────┐
-│ you: browser, phone or terminal    │
-└──┬─────────────────────────────────┘
-   │ web UI or `orc` commands
-   ▼
-┌────────────┐  mail  ┌──────────────┐
-│ lead shop  │◄──────►│ lead billing │
-└──┬───────▲─┘        └──────────────┘
-   │ tasks │ reports, by the daemon
-   │       └─────────────────────────┐
-   │  ┌───────────────────────────┐  │
-   ├─►│ check-address-at-checkout ├──┤
-   │  │ worktree, tmux            │  │
-   │  └───────────────────────────┘  │
-   │  ┌───────────────────────────┐  │
-   └─►│ check-csv-import-rows     ├──┘
-      │ worktree, tmux            │
-      └───────────────────────────┘
-```
+You talk to one lead for each project. The lead splits your request into tasks and starts a worker for each task. The workers run at the same time, each in its own git worktree, so they do not change the files of each other.
 
-- **Lead and worker** are normal `claude` processes in tmux. They use your login and your settings of Claude Code. orc adds hooks, permission rules and a text for the role.
-- **The daemon** (`orc daemon`) delivers messages, starts tasks from the queue, and starts leads again that crashed.
+There are two ways for messages. Workers always report to their lead. If several workers solve the same problem, the lead can also give them a board, where they tell each other what they find.
+
+### The lead and its workers
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/swarm-messages-dark.svg" />
+    <img src="docs/assets/swarm-messages-light.svg" alt="Chart in five steps. 1: you send a request to the lead. 2: the lead gives tasks to its workers, each in its own worktree. 3: a worker reports, and the report waits in an inbox until the lead is idle. 4: the lead reviews the work. 5: the lead sends you the result. A question or a permission prompt of a worker goes directly to you." width="480" />
+  </picture>
+</p>
+
+1. **Request.** You tell the lead what you want.
+2. **Task.** The lead starts a worker with `orc new`. It can write to the worker later with `orc send`.
+3. **Report.** When a worker ends its turn, orc puts its last answer into the inbox of the lead. The daemon delivers it when the lead is idle. So the lead does not have to ask, and a report does not interrupt it.
+4. **Review.** The lead reads the diff. If something is wrong, it sends the work back to the same worker.
+5. **Result.** The lead reports to you.
+
+A question or a permission prompt of a worker goes to you, because only you can answer it. You can also [write to a worker directly](docs/leads.md#work-with-a-worker-directly). The lead then gets a copy, and its own messages to that worker wait until the worker is released. Leads of different projects can send [mail](docs/leads.md) to each other.
+
+### The board
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/swarm-board-dark.svg" />
+    <img src="docs/assets/swarm-board-light.svg" alt="Chart: one board for one problem at the top, and below it, side by side, the lead and three workers. The board has posts of worker 3, of worker 1 and of the lead. All four can write to it with “orc post”. New posts arrive at the workers by themselves. The lead has to read them with “orc board”." width="480" />
+  </picture>
+</p>
+
+The board is a shared place for one problem. Each worker on it and the lead can write a post at any time, with `orc post`.
+
+For example, three workers try to make the same slow test run faster. One finds out that the setup takes most of the time. Another one tries a bigger cache and gains nothing. Each of them writes this on the board, and the others know it while they still work.
+
+- **A post comes by itself.** orc gives it to each other worker on the board one time: after its next tool call, or with its next prompt.
+- **A post wakes nobody.** A worker that is done stays done, and sees the post with its next prompt.
+- **The lead looks when it wants.** It reads the board with `orc board`, and gets no post by itself.
+
+Use one board for each problem, and none for separate tasks: each post costs the attention of every other worker on the board. [More about boards →](docs/tasks.md#a-board-for-workers-on-the-same-problem)
+
+### What runs on your machine
+
+- **Leads and workers** are normal `claude` processes in tmux, with your login and your settings of Claude Code. orc adds hooks, permission rules and a text for the role.
+- **The daemon** (`orc daemon`) delivers messages, starts tasks from the queue, and restarts leads that crashed.
 - **The web UI** (`orc web`) reads the files of orc, tmux and the transcripts of Claude Code.
-- **All state is in files** in `~/.orc`. You can restart the daemon and the web UI at any time. The agents run on.
+- **All state is in files** in `~/.orc`. You can restart the daemon and the web UI at any time, and the agents run on.
 
 ## Install
 
@@ -200,7 +229,7 @@ Agents: read [docs/agent-setup.md](docs/agent-setup.md) before you run a command
 **By hand.** You need Linux, or macOS (experimental: read [macOS](docs/macos.md) first), Node 24 or later, tmux 3.2 or later, git, a C++ compiler with `make` and Python 3 (npm compiles one package), and [Claude Code](https://code.claude.com/docs/en/overview) with a login.
 
 ```bash
-git clone https://github.com/wangyifan/orc-beta.git orc
+git clone https://github.com/wangyifan/orc-beta.git
 cd orc                    # orc runs from this directory later, so do not move it
 make build
 npm link                  # puts `orc` on PATH
@@ -215,6 +244,8 @@ On a Linux without systemd, run `orc daemon` and `orc web` in two terminals in p
 `orc init` changes no file that is there. The lead that you start is `orc-assistant`: it creates all other leads. Commands call it `orc-config`.
 
 ### First lead and first task
+
+**Each lead and each worker uses your limits.** It is a full Claude Code session, so it counts toward the limits of your Claude subscription, or toward your API costs. More workers at the same time use them up faster. You set how many run at the same time with [`max_workers` and `max_workers_total`](docs/config.md). With a subscription, the bar at the bottom of the left column shows how much of the [5-hour and the weekly limit](docs/status-and-pings.md#usage-limits) is used.
 
 1. Open http://127.0.0.1:4680 and log in with the token. `cat ~/.orc/web-token` shows it.
 2. Select `orc-assistant`. At the first start, Claude Code asks if you trust its directory. Answer in the chat.
@@ -253,9 +284,9 @@ orc is not a sandbox. An agent runs as your user, with the permission rules of C
 | [Setup and runbook](docs/runbook.md) | Services, logs, updates, what happens after a crash, and what to do if something does not work |
 | [macOS](docs/macos.md) | Experimental: what is different on a Mac, what is tested there, and the trial |
 | [Config](docs/config.md) | All files and keys in `~/.orc`, the model and effort of workers, domains |
-| [Tasks](docs/tasks.md) | `orc new`, `send`, `read`, `approve`, `rm`, `resume` and `gc`, the queue, names |
+| [Tasks](docs/tasks.md) | `orc new`, `send`, `read`, `approve`, `rm`, `resume` and `gc`, the queue, names, boards |
 | [Leads](docs/leads.md) | Start and stop a lead, mail, handoffs, direct work with a worker |
-| [Web UI](docs/web-ui.md) | The page, access from a phone, sounds, pictures of the leads, files in a prompt |
+| [Web UI](docs/web-ui.md) | The page, access from a phone, themes, sounds, pictures of the leads, files and quotes in a prompt, "@" |
 | [Personas and memory](docs/personas-and-memory.md) | What an agent knows at its start, who can write which facts |
 | [Status and pings](docs/status-and-pings.md) | What each status means, and Slack messages |
 | [Development](docs/development.md) | The modules, and what to look at when Claude Code changes |

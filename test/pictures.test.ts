@@ -24,7 +24,7 @@ let count = 0;
 
 beforeEach(async () => {
   f = new Fixture();
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
   shot = join(f.root, "shot.png");
 });
 

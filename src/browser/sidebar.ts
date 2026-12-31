@@ -10,7 +10,7 @@ import { LeadDrag } from "./lead-drag.ts";
 import { LeadOrder } from "./order.ts";
 import { Preview } from "./preview.ts";
 import { isUnread } from "./results.ts";
-import { controlTexts, count, domainLabel, fullStatus, isAmbiguous, labelOf, labelOfName, leadOf, lineOf, needsUser, nextWaiting, statusClass, statusText, tasksText, visibleWorkers, waitingSessions } from "./status.ts";
+import { controlTexts, count, dataOf, domainLabel, fullStatus, isAmbiguous, labelOf, labelOfName, leadOf, lineOf, needsUser, nextWaiting, statusText, tasksText, visibleWorkers, waitingSessions } from "./status.ts";
 import { UsageBar } from "./usage.ts";
 
 /** What the page shows. `domain` is empty on the home page. */
@@ -193,11 +193,6 @@ function keyOf(row: Row): string {
 
 function spoken(text: string): HTMLElement {
   return h("span", { class: "spoken" }, text);
-}
-
-/** For the dot and the colors of a row. A background task has its own mark, because the result can be read or not. */
-function dataOf(session: SessionView, isUnread: boolean): Record<string, unknown> {
-  return { "data-status": isUnread ? "unread" : statusClass(session), "data-tasks": session.backgroundTasks };
 }
 
 /** The second line. Its color says that a session asks, so the words for it are only for screen readers. */

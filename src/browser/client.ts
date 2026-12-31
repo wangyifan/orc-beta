@@ -1,4 +1,4 @@
-import type { ActionResult, ErrorResult, UploadResult } from "../web/api.ts";
+import type { ActionResult, ChatQuote, ErrorResult, UploadResult } from "../web/api.ts";
 import { h } from "./dom.ts";
 import { icon } from "./icons.ts";
 
@@ -6,7 +6,8 @@ export async function query<T>(name: string, input: Record<string, string> = {})
   return read<T>(await fetch(`/api/${name}?${new URLSearchParams(input)}`));
 }
 
-type Input = Record<string, string | string[]>;
+type Input = Record<string, string | string[] | ChatQuote[]>;
+type Content = (Node | string)[];
 
 /** Runs an orc command and returns its output. */
 export async function run(name: string, input: Input): Promise<string[]> {
@@ -84,15 +85,22 @@ export function closeMenusWithKey(event: KeyboardEvent): void {
 }
 
 const NOTICE_MS = 4_000;
+/** Enough time to click on the link in a notice. */
+export const LINK_NOTICE_MS = 10_000;
 const notices = h("div", { class: "notices", role: "status" });
 document.body.append(notices);
 
-export function showNotice(text: string, isError = false): void {
-  if (text === "") return;
+export function showNotice(content: string | Content, isError = false, time = NOTICE_MS): void {
+  if (content === "") return;
   const close = h("button", { type: "button", "aria-label": "Close" }, icon("close"));
-  const notice = h("div", { class: isError ? "notice error" : "notice" }, h("p", {}, text), close);
+  const notice = h("div", { class: isError ? "notice error" : "notice" }, h("p", {}, ...[content].flat()), close);
   close.onclick = () => notice.remove();
+  // A link has done its work after a click.
+  for (const link of notice.querySelectorAll("a")) link.onclick = () => notice.remove();
   notices.append(notice);
   // An error stays until the user has read it.
-  if (!isError) setTimeout(() => notice.remove(), NOTICE_MS);
+  if (isError) return;
+  // Nor does a notice go away under the mouse.
+  const end = () => (notice.matches(":hover, :focus-within") ? setTimeout(end, 1_000) : notice.remove());
+  setTimeout(end, time);
 }

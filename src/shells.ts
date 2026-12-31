@@ -11,7 +11,7 @@ import { type Identity, ownConversations } from "./transcript.ts";
  *
  * CAUTION: this module stops processes, and all agents and services of the user have the same account. The environment
  * alone proves nothing: the daemon that Claude Code shares between all sessions can have the ORC_* variables of this
- * worker. See the entry about `orc rm` and background shells in `.claude/decisions.md` before you relax a condition.
+ * worker. See `.claude/decisions/leads-and-workers.md` before you relax a condition.
  */
 
 /** From SIGTERM to SIGKILL. */

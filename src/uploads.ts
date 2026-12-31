@@ -21,8 +21,9 @@ const STORED = /^[0-9a-f]{8}-([\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*)$/u;
 const HEADING = "Files for this prompt:";
 
 /** Saves a file that the user adds to a prompt. Returns its name in the directory of the session. */
-export function saveUpload(home: string, { domain, name: session, state }: Session, name: string, content: Uint8Array): string {
-  if (!state) throw new OrcError(`${domain}/${session} has no state file, so orc did not create it`);
+export function saveUpload(home: string, { domain, name: session, state }: Pick<Session, "domain" | "name" | "state">, name: string, content: Uint8Array): string {
+  // A message for a lead that does not run waits for its next start, and so do its files.
+  if (!state && session !== LEAD) throw new OrcError(`${domain}/${session} has no state file, so orc did not create it`);
   const refusal = refusalOf(name, content);
   if (refusal !== undefined) throw new OrcError(refusal);
   const directory = filesDirectory(home, domain, session);
@@ -66,7 +67,7 @@ export function shownName(file: string): string {
 }
 
 /** Adds the paths of files to the text of a prompt. */
-export function addFiles(home: string, { domain, name }: Session, text: string, files: string[]): string {
+export function addFiles(home: string, { domain, name }: Pick<Session, "domain" | "name">, text: string, files: string[]): string {
   if (files.length === 0) return text;
   const paths = files.map((file) => {
     const path = findUpload(home, domain, name, file);

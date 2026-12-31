@@ -1,5 +1,5 @@
 /** The parts of the page of a session: the name in the address and the label. */
-export const TABS = [["chat", "Chat"], ["terminal", "Terminal"], ["changes", "Changes"]] as const;
+export const TABS = [["chat", "Chat"], ["terminal", "Terminal"], ["changes", "Changes"], ["board", "Board"]] as const;
 
 /**
  * Picks the tab for an address. A link to a session names no tab: a lead then opens with the tab that this browser

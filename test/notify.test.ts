@@ -3,11 +3,11 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
-import { afterEach, beforeEach, test } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
+import { afterEach, beforeEach, mock, test } from "node:test";
+import timers, { setTimeout as sleep } from "node:timers/promises";
 import { tick } from "../src/daemon.ts";
-import { runNew } from "../src/new.ts";
 import { runLead } from "../src/lead.ts";
 import { pingText, runNotify } from "../src/notify.ts";
 import { type Activity, sessionFiles, updateActivity } from "../src/state.ts";
@@ -43,15 +43,25 @@ beforeEach(async () => {
   await new Promise<void>((resolve) => slack.listen(0, "127.0.0.1", resolve));
   Object.assign(f.env, { SLACK_API_URL: `http://127.0.0.1:${(slack.address() as AddressInfo).port}`, BOT_TOKEN: "secret" });
   Object.assign(f.domains.web!, { slack: { channel: "U1", tokenEnv: "BOT_TOKEN" } });
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
 });
 
 afterEach(async () => {
+  mock.restoreAll();
+  syncBuiltinESMExports();
   await new Promise((resolve) => slack.close(resolve));
   f.dispose();
 });
 
 const change = (activity: Activity) => updateActivity(sessionFiles(f.home, "web", "t").state, activity);
+
+/** From now on, orc makes no pause in this test. Returns the lengths of the pauses. */
+function skipPauses(): number[] {
+  const pauses: number[] = [];
+  mock.method(timers, "setTimeout", async (ms: number) => void pauses.push(ms));
+  syncBuiltinESMExports();
+  return pauses;
+}
 
 test("the text names the session, the reason and the message", () => {
   const cases: [Activity, string][] = [
@@ -90,6 +100,7 @@ test("a ping for a change is sent only while that change is current", async () =
 });
 
 test("tries again once, and reports the error", async () => {
+  const pauses = skipPauses();
   answers = [500];
   assert.match(await f.run(runNotify, "t"), /sent a ping about web\/t/);
   answers = [500, 503];
@@ -98,6 +109,7 @@ test("tries again once, and reports the error", async () => {
   await assert.rejects(f.run(runNotify, "t"), { message: "Slack refused the message: not_in_channel" });
   delete f.env.BOT_TOKEN;
   await assert.rejects(f.run(runNotify, "t"), /the environment variable BOT_TOKEN is not set/);
+  assert.deepEqual(pauses, [1_000, 1_000, 1_000]);
   assert.equal(texts.length, 1);
 });
 
@@ -108,6 +120,7 @@ test("without a target, a hook call does nothing and a manual call fails", async
 });
 
 test("the daemon sends one ping for a question that only the screen shows", async () => {
+  skipPauses();
   const tui = new FakeTui();
   f.tui = tui;
   change({ status: "done" });

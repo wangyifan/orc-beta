@@ -1,12 +1,18 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { PresentAccount } from "../src/account.ts";
 import type { Context } from "../src/commands.ts";
 import { type Config, type Domain, limitToDomain } from "../src/config.ts";
+import { startClaude } from "../src/launch.ts";
 import type { ProcessResult } from "../src/process.ts";
+import { claimWorkers, enqueue } from "../src/queue.ts";
 import { Tmux, type TmuxOptions } from "../src/tmux.ts";
+
+const TEMPLATES = mkdtempSync(join(tmpdir(), "orc-test-repos-"));
+process.once("exit", () => rmSync(TEMPLATES, { recursive: true }));
 
 /** A temporary orc home, a real git repo and a fake tmux. */
 export class Fixture {
@@ -67,10 +73,58 @@ export class Fixture {
   /** Creates a repo with one commit and returns its path. */
   initRepo(name: string, branch: string): string {
     const path = join(this.root, name);
-    mkdirSync(path);
-    this.git(path, "init", "-q", "-b", branch);
-    this.commit(path, "base");
+    cpSync(this.templateRepo(branch), path, { recursive: true });
     return path;
+  }
+
+  /** A repo that no test sees: a copy takes 1 ms, and git takes 10 ms for a new one. */
+  private templateRepo(branch: string): string {
+    const path = join(TEMPLATES, branch);
+    if (!existsSync(path)) {
+      mkdirSync(path);
+      this.git(path, "init", "-q", "-b", branch);
+      this.commit(path, "base");
+      // The samples of git: no program runs them, and they are most of the files.
+      rmSync(join(path, ".git/hooks"), { recursive: true, force: true });
+    }
+    return path;
+  }
+
+  /**
+   * The same as `orc new web t`, but the worktree is a copy: 2 ms of work and not 21. The repo must be as in the constructor.
+   * `test/fixture.test.ts` compares both.
+   */
+  async startWorker(): Promise<void> {
+    const directory = this.worktree("t");
+    const template = this.templateWorktree();
+    cpSync(join(template, "worktree/app"), directory, { recursive: true });
+    for (const path of ["worktrees", "refs/heads/orc", "logs/refs/heads/orc"]) {
+      cpSync(join(template, "app/.git", path), join(this.repo, ".git", path), { recursive: true });
+    }
+    // The only two files with an absolute path.
+    writeFileSync(join(directory, ".git"), `gitdir: ${join(this.repo, ".git/worktrees/app")}\n`);
+    writeFileSync(join(this.repo, ".git/worktrees/app/gitdir"), `${join(directory, ".git")}\n`);
+
+    const now = new Date().toISOString();
+    const state = { role: "worker", domain: "web", directory, repo: "app", branch: "orc/web/t", created: now, changed: now, status: "queued" } as const;
+    await enqueue(this.home, { name: "t", state }, undefined);
+    const context = { config: this.config, tmux: this.tmux, env: this.env };
+    const [worker] = await claimWorkers(context, "web/t");
+    if (!worker) throw new Error("no slot is free");
+    await startClaude(context, this.config.domains.web!, "t", worker.state);
+    // The time of a new file is that of the last tick of the kernel, so up to 10 ms ago. Without the wait, a transcript
+    // of the test could look older than the worker, and then orc ignores it. orc new takes longer than that.
+    await sleep(10);
+  }
+
+  /** A repo with the branch and the worktree of a worker, which no test sees. */
+  private templateWorktree(): string {
+    const root = join(TEMPLATES, "worker");
+    if (!existsSync(root)) {
+      cpSync(this.templateRepo("main"), join(root, "app"), { recursive: true });
+      this.git(join(root, "app"), "worktree", "add", "-q", "--no-track", "-b", "orc/web/t", join(root, "worktree/app"), "main");
+    }
+    return root;
   }
 
   /** Writes the text to file.txt and commits it. */

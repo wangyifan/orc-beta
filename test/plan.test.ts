@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { runApprove } from "../src/approve.ts";
 import { type Dialog, parseDialog } from "../src/dialog.ts";
-import { runNew } from "../src/new.ts";
 import { withPlan } from "../src/plan.ts";
 import { readPresent } from "../src/present.ts";
 import { findSession } from "../src/sessions.ts";
@@ -22,7 +21,7 @@ let file: string;
 
 beforeEach(async () => {
   f = new Fixture();
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
   file = join(f.root, LONG.plan!.file);
   writeFileSync(file, PLAN);
 });

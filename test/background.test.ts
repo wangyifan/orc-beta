@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import childProcess from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
-import { afterEach, beforeEach, test } from "node:test";
+import { afterEach, beforeEach, mock, test } from "node:test";
 import { check } from "../src/daemon.ts";
 import { runHook } from "../src/hook.ts";
 import { runLead } from "../src/lead.ts";
@@ -20,7 +22,11 @@ beforeEach(async () => {
   transcript(A);
 });
 
-afterEach(() => f.dispose());
+afterEach(() => {
+  mock.restoreAll();
+  syncBuiltinESMExports();
+  f.dispose();
+});
 
 const [A, B, C, D] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()] as [string, string, string, string];
 const cwd = () => join(f.home, "web");
@@ -142,6 +148,14 @@ test("a record of the hooks from before this version is not necessary", async ()
   assert.deepEqual(f.agents, []);
 });
 
+/** Each program still gets its own time limit, but it is over after a tenth of it. */
+function shortenTimeouts(): void {
+  const { spawn } = childProcess;
+  mock.method(childProcess, "spawn", (command: string, args: string[], options: childProcess.SpawnOptions) =>
+    spawn(command, args, { ...options, ...(options.timeout && { timeout: options.timeout / 10 }) }));
+  syncBuiltinESMExports();
+}
+
 for (const [problem, script, reason] of [
   ["fails", "echo broken >&2; exit 1", /"claude agents --json" failed: broken/],
   ["prints no list", "echo usage", /printed no list/],
@@ -149,6 +163,7 @@ for (const [problem, script, reason] of [
 ] as const) {
   test(`stop closes the terminal if claude ${problem}, and says what to do`, async () => {
     writeFileSync(f.claude, `#!/bin/sh\n${script}\n`);
+    if (problem === "hangs") shortenTimeouts();
     const output = await f.run(runLead, "stop", "web");
     assert.match(output, reason);
     assert.match(output, /Look with "claude agents", and stop it with "claude stop <id>"\nstopped web\/lead$/);

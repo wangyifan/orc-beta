@@ -4,7 +4,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, test } from "node:test";
-import { runNew } from "../src/new.ts";
 import { sessionFiles } from "../src/state.ts";
 import { readUsage, usageFile } from "../src/usage.ts";
 import { Fixture } from "./fixture.ts";
@@ -14,7 +13,7 @@ let command: string;
 
 beforeEach(async () => {
   f = new Fixture();
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
   const settings = JSON.parse(readFileSync(sessionFiles(f.home, "web", "t").settings, "utf8"));
   assert.deepEqual(Object.keys(settings.statusLine), ["type", "command"], "the other fields of the user stay");
   command = settings.statusLine.command.replace("/src/cli.js", "/src/cli.ts");
@@ -27,7 +26,7 @@ const INPUT = { session_id: "abc", rate_limits: { five_hour: { used_percentage: 
 
 /** Runs the command as Claude Code does. */
 function run(input = JSON.stringify(INPUT), env: NodeJS.ProcessEnv = {}) {
-  const all = { PATH: `${join(f.root, "bin")}:/usr/bin:/bin`, HOME: join(f.root, "user"), COLUMNS: "120", ORC_HOME: f.home, ORC_DOMAIN: "web", ORC_SESSION: "t", ...env };
+  const all = { PATH: `${join(f.root, "bin")}:/usr/bin:/bin`, HOME: join(f.root, "user"), COLUMNS: "120", NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE, ORC_HOME: f.home, ORC_DOMAIN: "web", ORC_SESSION: "t", ...env };
   const { status, stdout, stderr } = spawnSync("/bin/sh", ["-c", command], { cwd: f.worktree("t"), env: all, input, encoding: "utf8" });
   return { status, stdout, stderr };
 }

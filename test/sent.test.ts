@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LATE_MS, type SentPrompt, SentPrompts, SETTLE_MS } from "../src/browser/sent.ts";
-import type { ChatFile, ChatRow, PromptRow } from "../src/web/api.ts";
+import type { ChatFile, ChatQuote, ChatRow, PromptRow } from "../src/web/api.ts";
+import { addQuotes, shortQuote, splitQuotes } from "../src/web/quotes.ts";
 
 const at = (second: number) => `2026-12-29T10:00:${String(second).padStart(2, "0")}.000Z`;
 const user = (id: number, text: string, more: Partial<PromptRow> = {}): ChatRow => ({ id, time: at(id), kind: "prompt", from: "user", text, ...more });
@@ -26,6 +27,18 @@ test("an older row with the same text is not the prompt, also if all rows come a
   sent.confirm(old);
   assert.deepEqual(shown(sent), ["go on"]);
   sent.confirm([...old, user(2, "go on")]);
+  assert.deepEqual(shown(sent), []);
+});
+
+test("mail of the user in the same chat takes the place of no prompt", () => {
+  const sent = new SentPrompts();
+  sent.add("go on");
+  sent.confirm([user(0, "go on", { mail: { chat: "web/lead" } })]);
+  assert.deepEqual(shown(sent), ["go on"]);
+  // Nor does a mail with another text, although there is only one of both.
+  sent.confirm([user(1, "hello", { mail: {} })]);
+  assert.deepEqual(shown(sent), ["go on"]);
+  sent.confirm([user(2, "go on")]);
   assert.deepEqual(shown(sent), []);
 });
 
@@ -194,4 +207,37 @@ test("directly after the end of a turn, Claude Code can still begin with the pro
   assert.deepEqual(sent.takeLost(end + SETTLE_MS - 1, end), []);
   assert.equal(sent.areLost(end + SETTLE_MS, end), true);
   assert.deepEqual(textsOf(sent.takeLost(end + SETTLE_MS, end)), ["hello"]);
+});
+
+const quote = (text: string): ChatQuote => ({ from: "agent", time: at(0), extent: "all", text });
+
+test("the row takes the place of a prompt with quotes, and both show the same", () => {
+  const sent = new SentPrompts();
+  sent.add("a");
+  sent.add("why?", [], [quote("long ".repeat(100)), quote("two\n\nlines")]);
+  const { note, isLate, id, ...shown } = sent.rows(0)[1]!;
+  // The way of the prompt: the server writes it, and reads it back from the transcript.
+  const { quotes, text } = splitQuotes(addQuotes([quote("long ".repeat(100)), quote("two\n\nlines")], "why?"));
+  const row = user(1, text, { quotes: quotes.map(shortQuote) });
+  assert.deepEqual({ ...shown, id: 1, time: at(1) }, row);
+  sent.confirm([row]);
+  assert.deepEqual(sent.rows(0).map(({ id }) => id), [-1]);
+});
+
+test("two equal texts with another number of quotes are two prompts", () => {
+  const sent = new SentPrompts();
+  sent.add("why?", [], [quote("a")]);
+  sent.add("why?");
+  sent.confirm([user(0, "why?")]);
+  assert.deepEqual(sent.rows(0).map(({ id }) => id), [-1]);
+  sent.confirm([user(1, "why?", { quotes: [quote("a")] })]);
+  assert.deepEqual(sent.takeLost(LATE_MS, 0), []);
+  assert.deepEqual(sent.rows(0), []);
+});
+
+test("a lost prompt comes back with its whole quotes", () => {
+  const sent = new SentPrompts();
+  const long = quote("long ".repeat(100));
+  sent.add("why?", [], [long]).sent = 0;
+  assert.deepEqual(sent.takeLost(LATE_MS, 0)[0]?.quotes, [long]);
 });

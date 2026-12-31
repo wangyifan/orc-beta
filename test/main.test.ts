@@ -99,7 +99,7 @@ test("a bug is not hidden as an OrcError", async () => {
 });
 
 test("wrong arguments print the usage", async () => {
-  const usage = "usage: orc new <domain> <task> [--repo R] [--prompt FILE] [--model M] [--effort LEVEL]";
+  const usage = "usage: orc new <domain> <task> [--repo R] [--prompt FILE] [--model M] [--effort LEVEL] [--board B]";
   assert.deepEqual(await orc(["new", "web"]), { code: 1, out: "", err: `orc: expected <domain> and <task>\n${usage}` });
   const { code, err } = await orc(["new", "web", "t", "--nope"]);
   assert.equal(code, 1);

@@ -25,6 +25,24 @@ export interface DomainView {
   handoff?: Omit<HandoffView, "text"> | undefined;
   lead?: SessionView | undefined;
   workers: SessionView[];
+  /** The one with the newest post first. Absent if there are none. */
+  boards?: BoardSummaryView[] | undefined;
+}
+
+/** A board that several workers share. */
+export interface BoardSummaryView {
+  name: string;
+  /** The number of posts. */
+  posts: number;
+  /** The number of workers that are on it now. */
+  workers: number;
+  /** ISO 8601 time of the last post. */
+  last?: string | undefined;
+}
+
+export interface BoardView {
+  /** The oldest first. `from` is "lead", "user" or the name of a worker, and `text` is plain text on one line. */
+  posts: { time: string; from: string; text: string }[];
 }
 
 export interface SessionView {
@@ -43,6 +61,8 @@ export interface SessionView {
   backgroundTasks?: number | undefined;
   repo?: string | undefined;
   branch?: string | undefined;
+  /** The name of the board of a worker. Absent if it has none. */
+  board?: string | undefined;
   /** ISO 8601 time of the last change of the status. Absent if no hook told orc of the question that is open. */
   changed?: string | undefined;
   /** The answer of the last turn, until the next turn begins. `time` is ISO 8601. */
@@ -159,6 +179,21 @@ export interface PromptRow {
   text: string;
   /** Absent if the user added no files. */
   files?: ChatFile[] | undefined;
+  /** The earlier messages that the user refers to, each with a short text. Absent if there are none. */
+  quotes?: ChatQuote[] | undefined;
+  /** Present for a message of the user that came as mail, and not as a prompt in this session. */
+  mail?: { chat?: string | undefined; subject?: string | undefined } | undefined;
+}
+
+/** An earlier message in a prompt. It is from the same conversation, or from the one of `mail.chat`. */
+export interface ChatQuote {
+  /** "agent" is an answer of the session. */
+  from: PromptRow["from"] | "agent";
+  /** The ISO 8601 time of the message. The page finds the message with it. */
+  time: string;
+  /** "start" is a long message without its end, and "part" is a text that the user selected in it. */
+  extent: "all" | "start" | "part";
+  text: string;
 }
 
 export interface ChatFile {

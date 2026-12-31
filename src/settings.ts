@@ -20,7 +20,7 @@ export function sessionSettings(config: Config, domain: Domain, session: string,
     hooks: hooks(role),
     // It records the limits of Claude, and prints the status line of the user. Claude Code merges the other fields of theirs.
     statusLine: { type: "command", command: [orc(), "statusline", ...[state.directory, checkout ?? state.directory].map(shellQuote)].join(" ") },
-    permissions: sessionPermissions(config, domain, session, role),
+    permissions: sessionPermissions(config, domain, session, role, state.role === "worker" ? state.board : undefined),
     // Claude Code keys its own memory by the main checkout, so all workers of a repo would share it.
     autoMemoryEnabled: false,
     env: {
@@ -38,11 +38,13 @@ export interface Permissions {
   deny: string[];
 }
 
-export function sessionPermissions(config: Config, domain: Domain, session: string, role: Role): Permissions {
+export function sessionPermissions(config: Config, domain: Domain, session: string, role: Role, board?: string): Permissions {
   const memory = memoryRules(config, domain.name, role);
   const files = configRules(config, domain.name, role);
   const allow = [...domain.allow, ...memory.allow, ...files.allow];
   if (role === "lead") allow.push("Bash(orc *)", ...readRepos([domain]));
+  // orc itself refuses another board. All other commands of orc still need a question.
+  if (board !== undefined) allow.push("Bash(orc post *)", "Bash(orc board)", "Bash(orc board *)");
   // The user added these files to a prompt of this session. Other files outside of its directory still need a question.
   allow.push(`Read(/${filesDirectory(config.home, domain.name, session)}/**)`);
   return { allow, deny: [...memory.deny, ...files.deny] };

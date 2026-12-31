@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { appendFileSync } from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
 import { ChatReader } from "../src/chat.ts";
-import { runNew } from "../src/new.ts";
+import { formatMessages } from "../src/mailbox.ts";
 import { filesDirectory, readState, sessionFiles } from "../src/state.ts";
 import type { ChatUpdate } from "../src/web/api.ts";
+import { addQuotes } from "../src/web/quotes.ts";
 import { Fixture } from "./fixture.ts";
 
 let f: Fixture;
@@ -12,7 +13,7 @@ let reader: ChatReader;
 
 beforeEach(async () => {
   f = new Fixture();
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
   reader = new ChatReader(100);
 });
 
@@ -63,6 +64,29 @@ test("shows who wrote a prompt, the answers and the tools with their results", (
     { kind: "prompt", from: "lead", text: "also c" },
     { kind: "prompt", from: "user", text: "typed" },
   ]);
+});
+
+test("mail of the user is a message of the user, and mail of a lead never", () => {
+  const time = "2026-12-31T22:02:11.123Z";
+  const files = filesDirectory(f.home, "web", "t");
+  const body = addQuotes([{ from: "agent", time, extent: "all", text: "Use **a**." }], `ok?\n\nFiles for this prompt:\n- ${files}/00000000-a.png`, "data/lead");
+  const message = { id: "1", to: "web/lead", ts: time };
+  const own = { ...message, from: "user", chat: "data/lead", body };
+  const plain = { ...message, from: "user", subject: "Hello", body: "hi" };
+  const lead = { ...message, from: "data", body: `x\n\n${formatMessages([plain])}` };
+  f.writeTranscript("t", "a", [
+    user(`<pasted_content id="1">\n${formatMessages([own, plain])}\n</pasted_content id="1">`),
+    user(formatMessages([lead])),
+    user(formatMessages([plain, lead])),
+  ]);
+  const [first, second, ...others] = rows(read()) ?? [];
+  assert.deepEqual(first, {
+    ...{ kind: "prompt", from: "user", text: "ok?", mail: { chat: "data/lead" } },
+    files: [{ name: "a.png", url: "/files/web/t/00000000-a.png", isImage: true }],
+    quotes: [{ from: "agent", time, extent: "all", text: "Use a." }],
+  });
+  assert.deepEqual(second, { kind: "prompt", from: "user", text: "hi", mail: { subject: "Hello" } });
+  assert.deepEqual(others.map((row) => row.kind === "prompt" && [row.from, row.mail]), [["orc", undefined], ["orc", undefined]]);
 });
 
 test("shows commands and messages of Claude Code as events", () => {

@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { runApprove } from "../src/approve.ts";
 import { fieldBelowTop, isSameQuestion, parseDialog, titleOf } from "../src/dialog.ts";
-import { runNew } from "../src/new.ts";
 import { type Activity, readState, sessionFiles, updateActivity } from "../src/state.ts";
 import { Tmux } from "../src/tmux.ts";
+import { withFastClock } from "./clock.ts";
 import { Fixture } from "./fixture.ts";
 
 /** Real screens of Claude Code 2.1.358, from `tmux capture-pane -e`. */
@@ -245,7 +245,7 @@ let onKey: (key: string) => void;
 
 beforeEach(async () => {
   f = new Fixture();
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
   [shown, keys] = [screen("bash"), []];
   onKey = () => (shown = IDLE);
   f.tui = {
@@ -265,7 +265,7 @@ afterEach(() => f.dispose());
 
 const file = () => sessionFiles(f.home, "web", "t").state;
 const is = (activity: Activity) => updateActivity(file(), activity);
-const approve = (...args: string[]) => f.run(runApprove, "t", ...args);
+const approve = (...args: string[]) => withFastClock(() => f.run(runApprove, "t", ...args));
 
 test("without a choice, prints the dialog and presses no key", async () => {
   assert.match(await approve(), /^Bash command\n.*Do you want to proceed\?\n\n1\. Yes\n2\. Yes, and don’t.*\n4\. No$/s);

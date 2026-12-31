@@ -7,6 +7,7 @@ import { DAEMON_LOCK } from "../src/daemon-status.ts";
 import { agentText, type AgentOptions, installAgents, protectedPaths, removeAgents } from "../src/launchd.ts";
 import { tryLock } from "../src/lock.ts";
 import type { ProcessResult } from "../src/process.ts";
+import { withFastClock } from "./clock.ts";
 import { Fixture } from "./fixture.ts";
 
 let f: Fixture;
@@ -46,7 +47,7 @@ async function launchctl(program: string, [action = "", target = "", file = ""]:
   return OK;
 }
 
-const install = () => f.run((_, context) => installAgents(context, launchctl, options));
+const install = () => withFastClock(() => f.run((_, context) => installAgents(context, launchctl, options)));
 const remove = () => f.run((_, context) => removeAgents(context, launchctl, options));
 const files = () => (existsSync(options.directory!) ? readdirSync(options.directory!).sort() : []);
 

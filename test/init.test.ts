@@ -54,14 +54,14 @@ test("in an empty home, orc init writes a config that works, with the lead orc-a
 
 test("only the user can read the token, and orc init never prints it", async () => {
   const { out, err } = await orc(["init"]);
-  const token = readToken(path("web-token"));
+  const token = readToken(path("web-token"), home);
   assert.match(token, /^[0-9a-f]{48}$/);
   assert.equal(statSync(path("web-token")).mode & 0o777, 0o600);
   assert.ok(!`${out}${err}`.includes(token));
   assert.ok(!(await orc(["init"])).out.includes(token));
   rmSync(path("web-token"));
   assert.deepEqual(await init(), ["web-token"]);
-  assert.notEqual(readToken(path("web-token")), token);
+  assert.notEqual(readToken(path("web-token"), home), token);
 });
 
 test("a second run changes nothing", async () => {

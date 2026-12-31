@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bytesOf, chatActionOf, isStopKey, type Key } from "../src/browser/keys.ts";
+import { bytesOf, chatActionOf, isStopKey, type Key, listActionOf } from "../src/browser/keys.ts";
 
 const ENTER: Key = { type: "keydown", key: "Enter", keyCode: 13, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, isComposing: false };
 const SHIFT_ENTER: Key = { ...ENTER, shiftKey: true };
@@ -66,6 +66,16 @@ test("in the chat on a phone, Enter is a new line, also with the Shift that an i
   assert.equal(chatActionOf({ ...CHAT_ENTER, repeat: true }, true), undefined);
   assert.equal(chatActionOf({ ...CHAT_ENTER, shiftKey: true }, true), undefined);
   for (const modifier of ["ctrlKey", "metaKey"]) assert.equal(chatActionOf({ ...CHAT_ENTER, [modifier]: true }, true), "send", modifier);
+});
+
+test("the keys of the open list of leads", () => {
+  const actionOf = (key: string, more = {}) => listActionOf({ key, keyCode: 0, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, isComposing: false, ...more });
+  assert.deepEqual(["ArrowUp", "ArrowDown", "Enter", "Tab", "Escape", "a", "ArrowLeft", "toString"].map((key) => actionOf(key)), ["up", "down", "pick", "pick", "close", undefined, undefined, undefined]);
+  // Otherwise it would send before the user has seen who gets the message.
+  assert.deepEqual([actionOf("Enter", { ctrlKey: true }), actionOf("Enter", { metaKey: true })], ["pick", "pick"]);
+  for (const key of ["ArrowUp", "ArrowDown", "Enter", "Tab", "Escape"]) {
+    for (const more of [{ isComposing: true }, { keyCode: 229 }, { shiftKey: true }]) assert.equal(actionOf(key, more), undefined, key);
+  }
 });
 
 test("Escape stops the turn, but not if it is held, has a modifier, or something else has used it", () => {

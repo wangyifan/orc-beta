@@ -1,9 +1,10 @@
 import { accessSync, constants, existsSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
+import { workersOn } from "./board.ts";
 import type { Context } from "./commands.ts";
 import type { Domain } from "./config.ts";
 import { OrcError } from "./errors.ts";
-import { composePersona } from "./persona.ts";
+import { type BoardMember, composePersona } from "./persona.ts";
 import { sessionEnv, sessionSettings } from "./settings.ts";
 import { type SessionState, sessionFiles } from "./state.ts";
 import { noteLaunch } from "./transcript.ts";
@@ -27,12 +28,17 @@ export async function startClaude(
 ): Promise<void> {
   const files = sessionFiles(config.home, domain.name, session);
   writeFileSync(files.settings, JSON.stringify(sessionSettings(config, domain, session, state), null, 2));
-  writeFileSync(files.persona, composePersona(config.home, domain, state.role));
+  writeFileSync(files.persona, composePersona(config.home, domain, state.role, boardOf(config.home, session, state)));
   const settings = ["--settings", files.settings, "--append-system-prompt-file", files.persona];
   let command = [findProgram("claude", env), ...options, ...workerOptions(state), ...settings];
   if (existsSync(files.prompt)) command = withPrompt(command, files.prompt);
   noteLaunch(files.starts);
   await tmux.newSession(domain.name, session, state.directory, sessionEnv(config, domain.name, session), command);
+}
+
+function boardOf(home: string, session: string, state: SessionState): BoardMember | undefined {
+  if (state.role !== "worker" || state.board === undefined) return undefined;
+  return { board: state.board, others: workersOn(home, state.domain, state.board).filter((name) => name !== session) };
 }
 
 /** Opens a session that runs in the background of Claude Code in a new tmux session. Its turn goes on. */

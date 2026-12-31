@@ -8,6 +8,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, test, type TestContext } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { WebSocket } from "ws";
+import { boardFile } from "../src/board.ts";
+import { runPost } from "../src/board-command.ts";
 import { loadConfig } from "../src/config.ts";
 import { runConfig } from "../src/config-command.ts";
 import { readControl } from "../src/control.ts";
@@ -48,7 +50,7 @@ beforeEach(async () => {
   writeFileSync(join(f.home, "domains/web.yaml"), `name: web\nrepos: {app: ${f.repo}}\nmax_workers: 2\n`);
   writeFileSync(join(f.home, "web-token"), `${TOKEN}\n`, { mode: 0o600 });
   await f.run(runLead, "start", "web");
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
   await start();
   cookie = loginCookie(TOKEN).split(";")[0] ?? "";
 });
@@ -136,13 +138,16 @@ test("the login page says that the token was wrong, and shows nothing of the req
 
 test("a token file must be private and long", () => {
   const file = join(f.home, "web-token");
-  assert.equal(readToken(file), TOKEN);
+  assert.equal(readToken(file, f.home), TOKEN);
   chmodSync(file, 0o644);
-  assert.throws(() => readToken(file), /other users can read the web token/);
+  assert.throws(() => readToken(file, f.home), /other users can read the web token/);
   chmodSync(file, 0o600);
   writeFileSync(file, "short");
-  assert.throws(() => readToken(file), /at least 16 characters/);
-  assert.throws(() => readToken(join(f.home, "none")), /the web token is missing\. Create it with/);
+  assert.throws(() => readToken(file, f.home), /at least 16 characters/);
+  rmSync(file);
+  assert.throws(() => readToken(file, f.home), /the web token is missing\. Run "orc init"/);
+  // "orc init" does not create another file.
+  assert.throws(() => readToken(join(f.home, "none"), f.home), /the web token is missing\. Create it with:\n.*openssl .*\/none\)/);
 });
 
 test("an action needs the origin of the page, because other programs on the host get the same cookie", async () => {
@@ -413,12 +418,28 @@ test("the font of the terminal needs a login", async () => {
   }
 });
 
-test("a change of the status reaches the page within two seconds", async () => {
+/**
+ * The pages look at the files once a second. In a test that waits for it, this second takes 20 ms. Returns the number of
+ * these pauses. A pause with another length stays real, so a slower page still comes too late.
+ */
+function shortenTicks(t: TestContext): () => number {
+  let ticks = 0;
+  const { setTimeout } = globalThis;
+  t.mock.method(globalThis, "setTimeout", (run: () => void, ms: number) => {
+    if (ms !== 1_000) return setTimeout(run, ms);
+    ticks++;
+    return setTimeout(run, 20);
+  });
+  return () => ticks;
+}
+
+test("a change of the status reaches the page within two seconds", async (t) => {
+  const ticks = shortenTicks(t);
   const change = setTimeout(() => updateActivity(sessionFiles(f.home, "web", "t").state, { status: "working", tool: "Bash" }), 100);
   const begin = Date.now();
   const overview = await untilOverview((overview) => worker(overview)?.status === "working");
   clearTimeout(change);
-  assert.ok(Date.now() - begin < 2_000);
+  assert.ok(Date.now() - begin < 2_000 && ticks() > 0);
   const { lead, workers, avatar, avatarColor, ...domain } = overview.domains[0]!;
   assert.ok(avatar && avatarColor);
   assert.deepEqual(domain, { name: "web", maxWorkers: 2, mail: 0 });
@@ -427,13 +448,14 @@ test("a change of the status reaches the page within two seconds", async () => {
   assert.deepEqual(view, { id: "web/t", name: "t", role: "worker", status: "working", tool: "Bash", repo: "app", branch: "orc/web/t", user: false, held: 0 });
 });
 
-test("the name from /rename reaches the page within two seconds, and stays after a restart", async () => {
+test("the name from /rename reaches the page within two seconds, and stays after a restart", async (t) => {
+  const ticks = shortenTicks(t);
   const file = f.writeTranscript("t", "a", [{ type: "user", message: { content: "q" } }]);
   assert.equal(worker(await untilOverview(() => true))?.title, undefined);
   setTimeout(() => appendFileSync(file, `${JSON.stringify({ type: "custom-title", customTitle: "修复 <b>登录</b>" })}\n`), 200);
   const begin = Date.now();
   const view = worker(await untilOverview((overview) => worker(overview)?.title !== undefined));
-  assert.ok(Date.now() - begin < 2_200);
+  assert.ok(Date.now() - begin < 2_200 && ticks() > 0);
   assert.deepEqual([view?.id, view?.name, view?.title, view?.branch], ["web/t", "t", "修复 <b>登录</b>", "orc/web/t"]);
   web.stop();
   await start();
@@ -1030,4 +1052,33 @@ test("the terminal needs a login, the origin of the page and a session that runs
 test("no agent can start the web UI", async () => {
   f.callerDomain = "web";
   await assert.rejects(f.run(runWeb), /only the user can start the web UI/);
+});
+
+test("the page gets the boards of a domain, the one with the newest post first, and the posts of one", async () => {
+  const before = (await untilOverview(() => true)).domains[0]!;
+  assert.ok(!("boards" in before) && before.workers.every((worker) => !("board" in worker)), "nothing changes without a board");
+  await f.run(runNew, "web", "a", "--board", "one");
+  await f.run(runNew, "web", "b", "--board", "two");
+  await f.run(runPost, "--board", "two", "<b>older</b>");
+  await sleep(5);
+  await f.run(runPost, "--board", "one", "newer");
+  const { boards = [], workers } = (await untilOverview(() => true)).domains[0]!;
+  assert.deepEqual(boards.map(({ name, posts, workers }) => [name, posts, workers]), [["one", 1, 1], ["two", 1, 1]]);
+  assert.deepEqual(workers.map(({ name, board }) => [name, board]), [["a", "one"], ["b", "two"], ["t", undefined]]);
+  const response = await get("/api/board?domain=web&board=two");
+  const { posts } = (await response.json()) as { posts: { time: string; from: string; text: string }[] };
+  assert.deepEqual(posts.map(({ time, ...post }) => post), [{ from: "user", text: "<b>older</b>" }]);
+  await f.run(runPost, "--board", "two", "newest");
+  const next = await untilOverview(({ domains }) => domains[0]!.boards?.[0]?.posts === 2);
+  assert.equal(next.domains[0]!.boards?.[0]?.name, "two");
+  rmSync(boardFile(f.home, "web", "two"));
+  assert.deepEqual((await untilOverview(() => true)).domains[0]!.boards?.map(({ name, posts }) => [name, posts]), [["one", 1], ["two", 0]]);
+});
+
+test("the posts of a board need a login, and the name of a board is no path", async () => {
+  await f.run(runNew, "web", "a", "--board", "one");
+  assert.equal((await get("/api/board?domain=web&board=one", {})).status, 401);
+  for (const query of ["domain=web&board=nope", "domain=web&board=..%2Fstate%2Ft", "domain=..&board=one", "domain=web", "board=one"]) {
+    assert.equal((await get(`/api/board?${query}`)).status, 400, query);
+  }
 });

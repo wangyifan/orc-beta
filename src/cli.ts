@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-import { openSync, readFileSync } from "node:fs";
+import { openSync, readFileSync, writeFileSync } from "node:fs";
 
 const [command, event] = process.argv.slice(2);
 
 // Claude Code runs a hook on every tool call. This path loads neither the config nor the commands.
 if (command === "hook" && event !== undefined && !event.startsWith("-")) {
   const { hookLog, needsAttention, runHook } = await import("./hook.ts");
-  const state = runHook(event, () => readFileSync(0, "utf8"), process.env, (text) => console.log(text));
+  const state = runHook(event, () => readFileSync(0, "utf8"), process.env, (text) => {
+    // Unlike console.log, this throws if Claude Code does not listen any more. Posts of a board then come again later.
+    writeFileSync(1, `${text}\n`);
+  });
   if (state && needsAttention(state)) {
     // A process of its own, so that a slow network does not hold up Claude Code.
     const { spawn } = await import("node:child_process");

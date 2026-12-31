@@ -16,7 +16,9 @@ A lead is a Claude Code session in `~/.orc/<domain>/`. It splits your request, s
 A lead reads its persona and its permissions only at its start. `orc lead restart` gives it the present ones, for example after a [change of the config](config.md#what-a-change-needs-to-work). It refuses while the lead is in the middle of a turn or has a question open. It looks for the usual problems of a start before it stops the lead. If the start fails all the same, the daemon tries again. Background shells of the lead end. Only you can run it.
 
 - A worker that is `done` or stops with an error reports to its lead. The daemon pastes the report when the lead is idle, so the lead does not poll.
-- `orc mail <domain> <text|@file> [--subject S] [--reply-to ID]` writes to the lead of another domain. Only you and the leads can send mail.
+- Workers that solve the same problem can share a [board](tasks.md#a-board-for-workers-on-the-same-problem). The lead reads it with `orc board <name>`.
+- `orc mail <domain> <text|@file> [--subject S] [--reply-to ID]` writes to the lead of another domain. Only you and the leads can send mail. In the page, select "Mail" in the "⋯" menu of the lead and then "Write mail", or [type "@" in any chat](web-ui.md#a-message-to-another-lead).
+- A lead answers with `--reply-to` and the id of the message. The id stands above each mail from another lead. orc refuses an id with other characters than letters, digits, `_` and `-`.
 - Messages wait in `~/.orc/<domain>/mailbox/`. The daemon delivers them when the session is `done` or `waiting (idle)` and its input box is empty, and then deletes them.
 
 ## A lead in the background

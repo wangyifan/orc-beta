@@ -9,6 +9,7 @@ import { runSend } from "../src/send.ts";
 import { runLs } from "../src/sessions.ts";
 import { type Activity, sessionFiles, readState, updateActivity } from "../src/state.ts";
 import { Tmux } from "../src/tmux.ts";
+import { withFastClock } from "./clock.ts";
 import { ACCOUNT_OPTIONS, accountScreen, cursorAfter } from "./fake-account.ts";
 import { Fixture } from "./fixture.ts";
 
@@ -60,7 +61,7 @@ let onKey: (key: string) => void;
 
 beforeEach(async () => {
   f = new Fixture();
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
   [shown, looks, keys, onKey] = [() => BOX, 0, [], () => {}];
   f.tui = {
     tmux: new Tmux(async ([, , ...args]) => {
@@ -78,11 +79,13 @@ beforeEach(async () => {
 
 afterEach(() => f.dispose());
 
+const fast = (name: string, run: () => Promise<void>) => test(name, () => withFastClock(run));
+
 const file = () => sessionFiles(f.home, "web", "t").state;
 const is = (activity: Activity) => updateActivity(file(), activity);
 const status = async () => /web\/t +app +orc\/web\/t +(\S+(?: \(\w+\))?)/.exec(await f.run(runLs))?.[1];
 
-test("a question on the screen wins over each status of a hook, and the status comes back without a hook", async () => {
+fast("a question on the screen wins over each status of a hook, and the status comes back without a hook", async () => {
   for (const [activity, text] of [
     [{ status: "done" }, "done"],
     [{ status: "working", tool: "Bash" }, "working (Bash)"],
@@ -102,7 +105,7 @@ test("a question on the screen wins over each status of a hook, and the status c
   assert.equal(await status(), "exited");
 });
 
-test("a dialog that is gone after 100 ms, and a menu, change nothing", async () => {
+fast("a dialog that is gone after 100 ms, and a menu, change nothing", async () => {
   is({ status: "done" });
   const end = Date.now() + 100;
   shown = () => (Date.now() < end ? accountScreen() : BOX);
@@ -114,7 +117,7 @@ test("a dialog that is gone after 100 ms, and a menu, change nothing", async () 
   }
 });
 
-test("a hook that comes after its dialog keeps its reason", async () => {
+fast("a hook that comes after its dialog keeps its reason", async () => {
   is({ status: "working" });
   shown = () => screen("bash");
   setTimeout(() => is({ status: "waiting", reason: "permission", message: "Bash: curl" }), 50);
@@ -136,7 +139,7 @@ test("one tmux command reads all sessions, also if one of them has just ended", 
   assert.deepEqual([...(await tmux.captureScreens("web", ["t", "gone", "u"]))], expected);
 });
 
-test("each number selects its own option of the question about the account, at each width", async () => {
+fast("each number selects its own option of the question about the account, at each width", async () => {
   for (const width of [138, 50, 40]) {
     for (const index of ACCOUNT_OPTIONS.keys()) {
       is({ status: "done" });
@@ -153,13 +156,13 @@ test("each number selects its own option of the question about the account, at e
   }
 });
 
-test("cancel does not press Escape if that ends the session", async () => {
+fast("cancel does not press Escape if that ends the session", async () => {
   shown = () => accountScreen();
   await assert.rejects(f.run(runApprove, "t", "cancel"), /Escape would end this session/);
   assert.deepEqual(keys, []);
 });
 
-test("orc send says that a question is open instead of a turn", async () => {
+fast("orc send says that a question is open instead of a turn", async () => {
   is({ status: "done" });
   const typed = (text: string) => `${RULE}\n❯\u00a0${text}\n${RULE}\n`;
   let text = "";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findLinks, OTHER, type Row } from "../src/browser/links.ts";
+import { findLinks, OTHER, type Row, splitLinks } from "../src/browser/links.ts";
 
 const SHORT = "https://claude.ai/artifact/XNq9ey2yW3DLwLAjMQCUvH";
 const LONG = `https://claude.ai/oauth/authorize?code=true&client_id=${"abcdefghij0123456789".repeat(17)}&state=1`;
@@ -83,4 +83,14 @@ test("a row that the terminal wrapped always goes on", () => {
     { url: "https://a.b/cdefgh", row: 0, start: 4, end: 20 },
     { url: "https://a.b/cdefgh", row: 1, start: 0, end: 2 },
   ]);
+});
+
+test("a plain text splits at its URLs, and nothing of it gets lost", () => {
+  const text = `see ${SHORT}, and (http://a.b/c). <b> [x](javascript:alert(1)) https://`;
+  const parts = splitLinks(text);
+  assert.equal(parts.map(({ text }) => text).join(""), text);
+  assert.deepEqual(parts.flatMap(({ url }) => url ?? []), [SHORT, "http://a.b/c"]);
+  assert.deepEqual(splitLinks("no address"), [{ text: "no address" }]);
+  assert.deepEqual(splitLinks(SHORT), [{ text: SHORT, url: SHORT }]);
+  assert.deepEqual(splitLinks(""), []);
 });

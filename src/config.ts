@@ -196,8 +196,13 @@ export function parseConfig(home: string, source: ConfigSource): { config: Confi
   return { config: { home, maxWorkers, domains, allDomains: domains, web }, problems };
 }
 
+/** The only token file that `orc init` creates. */
+export function defaultTokenFile(home: string): string {
+  return join(home, "web-token");
+}
+
 function parseWeb(value: unknown, home: string, report: Report): WebConfig {
-  const web: WebConfig = { port: 4680, bind: ["127.0.0.1"], tokenFile: join(home, "web-token"), sounds: {} };
+  const web: WebConfig = { port: 4680, bind: ["127.0.0.1"], tokenFile: defaultTokenFile(home), sounds: {} };
   if (value === undefined) return web;
   if (!isMapping(value)) {
     report('"web" must be a mapping');

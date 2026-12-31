@@ -46,7 +46,7 @@ test("a worker gets no tab until the page knows whether it runs", () => {
 
 test("an address with a tab opens this tab for a worker, and the next link does not remember it", () => {
   for (const isRunning of [true, false, undefined]) {
-    for (const tab of ["chat", "terminal", "changes"]) assert.equal(chooseTab("web", "t", tab, isRunning), tab);
+    for (const tab of ["chat", "terminal", "changes", "board"]) assert.equal(chooseTab("web", "t", tab, isRunning), tab);
   }
   assert.equal(chooseTab("web", "t", "", true), "terminal");
   assert.equal(chooseTab("web", "lead", "", true), "chat");

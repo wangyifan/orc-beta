@@ -138,7 +138,9 @@ test("a broken file counts as empty", async () => {
 
 test("many sessions at the same time keep the largest number, and leave no other file", async () => {
   const soon = Math.floor(Date.now() / 1000) + HOUR;
-  const env = { PATH: "/nonexistent", HOME: f.root, ORC_HOME: f.home, ORC_DOMAIN: "web", ORC_SESSION: "t" };
+  const env = { PATH: "/nonexistent", NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE, HOME: f.root, ORC_HOME: f.home, ORC_DOMAIN: "web", ORC_SESSION: "t" };
+  // With a known account, no session starts a process that asks for it. That one would write its log after the test.
+  await report("ada", limits([0, soon], [0, soon + 90 * HOUR]), new Date());
   const numbers = [3, 9, 1, 12, 7, 11, 2, 10, 5, 8, 4, 6];
   await Promise.all(
     numbers.map(async (n) => {

@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
+import { defaultTokenFile } from "../config.ts";
 import { OrcError } from "../errors.ts";
 
 const COOKIE = "orc_login";
@@ -8,7 +9,7 @@ const LIFETIME_S = 30 * 24 * 3600;
 const MIN_LENGTH = 16;
 
 /** Reads the token that logs a browser in. */
-export function readToken(file: string): string {
+export function readToken(file: string, home: string): string {
   let token: string;
   let mode: number;
   try {
@@ -16,6 +17,7 @@ export function readToken(file: string): string {
     ({ mode } = statSync(file));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if (file === defaultTokenFile(home)) throw new OrcError('the web token is missing. Run "orc init", which creates it');
     throw new OrcError(`the web token is missing. Create it with:\n  (umask 077; openssl rand -hex 24 > ${file})`);
   }
   if (mode & 0o077) throw new OrcError(`other users can read the web token (run "chmod 600 ${file}")`);

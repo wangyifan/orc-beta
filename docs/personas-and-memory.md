@@ -9,6 +9,8 @@ Each session gets a text in its system prompt. `orc persona show <domain> [--wor
 3. The goal and the notes from `~/.orc/personas/<domain>.md`. This file is optional.
 4. The memory indexes.
 
+A worker with a [board](tasks.md#a-board-for-workers-on-the-same-problem) also gets `personas/worker-board.md`. `orc persona show` does not print this part.
+
 A change applies to new sessions. A lead that runs needs `orc lead restart <domain>`. The lead of `orc-config` writes the file for you as a [draft](config.md#changes-with-a-draft), or you edit it by hand. `orc` does not write a `CLAUDE.md` into a worktree.
 
 ## Memory
@@ -45,14 +47,14 @@ A compaction replaces the conversation of a lead with a summary, and details get
 - Workers get no text, because they cannot write memory. The status of the lead does not change.
 - `orc compact` is something else: it cleans up the files of the memory.
 
-A lead proposes a fact for all domains, and you decide:
+A lead proposes a fact for all domains with `orc propose <file>`, and you decide:
 
 ```bash
 orc proposals ls
 orc proposals approve web-use-utc     # or reject
 ```
 
-An approved fact is in the index of each session after its next start.
+On the page, select "1 memory proposal" below the leads. An approved fact is in the index of each session after its next start.
 
 `orc compact [<domain>]` asks the leads to clean up their memory. Run it each week with cron, for example on Sunday at 9:00. Cron has a short PATH, so give the full path of `node` and `orc`:
 

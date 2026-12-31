@@ -1,11 +1,13 @@
 import { closeSync, openSync, readSync, statSync } from "node:fs";
 import { TAGS } from "./control.ts";
+import { readUserMessages } from "./mailbox.ts";
 import { showPictures } from "./pictures.ts";
 import type { SessionState } from "./state.ts";
 import { firstQuestion, planTitle, toolName } from "./tools.ts";
 import { type Block, parseRecord, sessionTranscript, type TranscriptRecord } from "./transcript.ts";
 import { ownerOf, splitFiles } from "./uploads.ts";
 import type { AnswerRow, ChatRow, ChatUpdate, EventRow, PromptRow, ToolRow } from "./web/api.ts";
+import { shortQuote, splitQuotes } from "./web/quotes.ts";
 
 /** The page shows this much of a text. The transcript has all of it. */
 const MAX_TEXT = 20_000;
@@ -94,14 +96,11 @@ export class ChatReader {
     } else if (type === "user") {
       for (const block of blocks) if (block.type === "tool_result") this.addResult(block);
       const text = textOf(blocks.filter((block) => block.type !== "tool_result"));
-      const row = record.isCompactSummary
-        ? ({ kind: "event", text: "Claude Code compacted the conversation", detail: cut(text) } as const)
-        : promptRow(text, files);
-      if (row) add(row);
+      if (record.isCompactSummary) add({ kind: "event", text: "Claude Code compacted the conversation", detail: cut(text) });
+      else promptRows(text, files).forEach(add);
     } else if (type === "attachment" && attachment?.type === "queued_command") {
       // A prompt that came in the middle of a turn.
-      const row = promptRow(textOf(toBlocks(attachment.prompt)), files);
-      if (row) add(row);
+      promptRows(textOf(toBlocks(attachment.prompt)), files).forEach(add);
     }
   }
 
@@ -114,18 +113,28 @@ export class ChatReader {
   }
 }
 
-function promptRow(prompt: string, directory: string): PromptRow | EventRow | undefined {
+/** Usually one row, but each message of the user in a delivery of mail has its own. `directory` has the files of the session. */
+function promptRows(prompt: string, directory: string): (PromptRow | EventRow)[] {
   const text = prompt.replace(/<\/?pasted_content[^>]*>\n?/g, "").trim();
-  if (text === "") return undefined;
-  if (text.startsWith("[Request interrupted")) return { kind: "event", text: "Interrupted" };
+  if (text === "") return [];
+  if (text.startsWith("[Request interrupted")) return [{ kind: "event", text: "Interrupted" }];
   // Claude Code writes its own messages and the commands of the user as XML.
   const tag = (name: string) => new RegExp(`<${name}>(.*?)</${name}>`, "s").exec(text)?.[1]?.trim();
-  if (text.startsWith("<command-")) return { kind: "event", text: `${tag("command-name") ?? "Command"} ${tag("command-args") ?? ""}`.trim() };
-  if (text.startsWith("<task-notification>")) return { kind: "event", text: tag("summary") ?? "A background task has ended" };
-  if (/^<(local-command-|bash-|system-reminder)/.test(text)) return undefined;
+  if (text.startsWith("<command-")) return [{ kind: "event", text: `${tag("command-name") ?? "Command"} ${tag("command-args") ?? ""}`.trim() }];
+  if (text.startsWith("<task-notification>")) return [{ kind: "event", text: tag("summary") ?? "A background task has ended" }];
+  if (/^<(local-command-|bash-|system-reminder)/.test(text)) return [];
+  const mail = readUserMessages(text);
+  if (mail) return mail.map(({ body, ...mail }) => ({ ...ownRow("user", body, directory, mail.chat), mail }));
   const from = (["user", "lead", "orc"] as const).find((from) => text.startsWith(TAGS[from]));
-  const { text: rest, files } = splitFiles(from ? text.slice(TAGS[from].length).trim() : text, directory);
-  return { kind: "prompt", from: from ?? "user", text: cut(rest), ...(files.length > 0 && { files }) };
+  return [ownRow(from ?? "user", from ? text.slice(TAGS[from].length).trim() : text, directory)];
+}
+
+/** `chat` is the session that the quotes come from, if it is another one. */
+function ownRow(from: PromptRow["from"], text: string, directory: string, chat?: string): PromptRow {
+  // First the quotes, because a quote can have a list of files in it.
+  const { quotes, text: own } = splitQuotes(text, chat);
+  const { text: rest, files } = splitFiles(own, directory);
+  return { kind: "prompt", from, text: cut(rest), ...(files.length > 0 && { files }), ...(quotes.length > 0 && { quotes: quotes.map(shortQuote) }) };
 }
 
 function toBlocks(content: string | Block[] | undefined): Block[] {

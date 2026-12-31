@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { WorkerOptions } from "./config.ts";
@@ -57,6 +58,11 @@ interface BaseState extends Activity {
   changed: string;
   /** Stays until the next turn begins, also if the status changes before that, for example with the restart of a lead. */
   result?: Result | undefined;
+  /**
+   * A new random value for each write, also if nothing else changes. The time of the file cannot tell two writes apart that
+   * come in the same millisecond, and its inode number can come back. Absent if an older version of orc wrote the file.
+   */
+  write?: string | undefined;
   /** Absent until the first tool call or the first end of a turn after a start, and with Claude Code before 2.1.345. */
   window?: ContextWindow | undefined;
 }
@@ -72,6 +78,8 @@ export interface WorkerState extends BaseState, WorkerOptions {
   branch: string;
   /** The id of the present conversation of Claude Code. The hooks write it. For a lead, it is in presentFile(). */
   conversation?: string | undefined;
+  /** The board that the worker shares with others, see board.ts. Absent if it has none. */
+  board?: string | undefined;
   /** ISO 8601 time at which orc last opened the worker from the background of Claude Code. */
   opened?: string | undefined;
 }
@@ -93,6 +101,8 @@ export function sessionFiles(home: string, domain: string, session: string) {
     settings: `${base}.settings.json`,
     /** Exists while the user controls the session. */
     control: `${base}.control.json`,
+    /** How far a worker has got the posts of its board. */
+    seen: `${base}.seen.json`,
     /**
      * Has one line for each start of a conversation with these settings: if it is this session, and its process. The hooks
      * write it, and orc finds with it what runs in the background. The one of a lead stays after `orc lead stop`.
@@ -213,7 +223,7 @@ export function removeState(home: string, domain: string, session: string): void
 }
 
 function serialize(state: SessionState): string {
-  return `${JSON.stringify(state, null, 2)}\n`;
+  return `${JSON.stringify({ ...state, write: randomUUID() }, null, 2)}\n`;
 }
 
 function readDirectory(path: string): string[] {

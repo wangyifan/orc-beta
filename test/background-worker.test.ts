@@ -20,7 +20,7 @@ let f: Fixture;
 beforeEach(async () => {
   f = new Fixture();
   await f.run(runLead, "start", "web");
-  await f.run(runNew, "web", "t");
+  await f.startWorker();
   hook("SessionStart", A, 1, { source: "startup" });
   transcript(A);
   f.calls.length = 0;
