@@ -18,16 +18,21 @@ The commands on this page are for Linux. [macOS](macos.md#services) has LaunchAg
 
 ## Runbook
 
+Run the `make` targets in the directory of orc. `make help` lists all of them. They find out if the services run with systemd, as LaunchAgents of macOS or in the tmux server `orcd`, and check that a service works after its restart. Only you can restart something: a target refuses in a session of orc.
+
 | Task | Command |
 |---|---|
-| Look at the services | `systemctl --user status orc-daemon orc-web` |
-| Read their logs | `journalctl --user -u orc-daemon -u orc-web -f` |
+| Look at the services and all sessions | `make status`, or `systemctl --user status orc-daemon orc-web` |
+| Read the logs of the services | `make logs`, or `journalctl --user -u orc-daemon -u orc-web -f` |
+| Restart the services | `make restart-services`, or `systemctl --user restart orc-daemon orc-web` |
+| Restart all leads that run | `make restart-leads`, or `orc lead restart <domain>` for each one. A lead that is in a turn or has a question refuses. The target goes on with the others, and prints the command for later. |
+| Restart the services and all leads | `make restart` |
 | Read errors of hooks and pings | `~/.orc/logs/hooks.log` (moves to `hooks.log.1` above 1 MB) |
 | Update orc | See [Update orc](#update-orc) |
 | Use a new Node version or a changed `~/.zshrc` | `npm link` for a new Node, then `orc service install` |
 | Add the lead `orc-assistant` to an installation without it | `orc init`, then `orc lead start orc-config`. Nothing else changes. |
 | Change `config.yaml`, a domain or a persona | Use a [draft](config.md#changes-with-a-draft), or edit the file and run `orc config check`. Then see [what the change needs](config.md#what-a-change-needs-to-work). |
-| Restart the page after a change of `web` | `systemctl --user restart orc-web` |
+| Restart the page after a change of `web` | `make restart-web`, or `systemctl --user restart orc-web` |
 | Log all browsers out | Delete `~/.orc/web-token`, then run `orc init` |
 | Clean up | `orc gc --dry-run`, then `orc gc` |
 | Stop orc | `orc service remove`. The agents run on. `orc lead stop <domain>` stops a lead. |
@@ -59,16 +64,20 @@ If something does not work:
 
 ## Update orc
 
-`orc --version` shows which version you have. `~/.orc` does not change. For an orc without git, see [below](#update-orc-from-an-archive). In a clone, run this in the directory of orc:
+`orc --version` shows which version you have. `~/.orc` does not change. For an orc without git, see [below](#update-orc-from-an-archive). In a clone, for example of `orc-beta`, run this in the directory of orc:
 
 ```bash
-git pull && make build && orc service install
+make beta-update
 ```
 
-Then, for a clone and for an archive:
+It gets the new version, builds it, and restarts the services and all leads that run. It changes nothing if you have local changes. If a step fails, it stops and says what runs now. If a lead refuses the restart, it prints the command for later. Then reload the page in each browser. Workers that run keep what they had at their start.
+
+An older version does not have this target. Run `git pull && make build && orc service install` there, and then the steps below.
+
+### After an update by hand
 
 - **Without systemd**, `orc service install` refuses, because a daemon runs outside of the service. Stop `orc daemon` and `orc web`, and start both again. With the tmux server of [Setup by an agent](agent-setup.md#6-start-the-services), run `tmux -L orcd kill-server` and the two `tmux` commands from there.
-- **Restart each lead** with `orc lead restart <domain>`. A lead gets new rules for its role and new permission rules only at its start. It continues its conversation. The command refuses while the lead is in a turn or has a question for you, so run it again later.
+- **Restart each lead** with `orc lead restart <domain>`. A lead gets new rules for its role and new permission rules only at its start. It continues its conversation. The command refuses while the lead is in a turn or has a question for you, so run it again later. `make restart-leads` does this for all leads.
 - Workers that run keep what they had at their start. Reload the page in each browser.
 
 ### Update orc from an archive
@@ -82,7 +91,7 @@ mv ~/orc ~/orc.old && mv ~/orc-new ~/orc
 orc service install
 ```
 
-The agents run on, because the path stays the same. Now do the steps of the list above. To go back, exchange the directories again, run the last command, and do the same steps. Delete `~/orc.old` when all is well.
+The agents run on, because the path stays the same. Now do the steps of [After an update by hand](#after-an-update-by-hand). To go back, exchange the directories again, run the last command, and do the same steps. Delete `~/orc.old` when all is well.
 
 ## Go back to an older config
 

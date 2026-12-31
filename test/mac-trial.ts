@@ -15,7 +15,8 @@
  * --shell takes the place of your login shell for the services.
  * --keep does not delete the directory, for example to read the logs.
  *
- * On Linux, the services run without launchd. This is only to check the trial itself.
+ * On Linux, the services run without launchd, and the steps with `make` are left out, because `make restart` would find
+ * the real systemd services there. This is only to check the trial itself.
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
@@ -436,6 +437,74 @@ async function checkPage(url: string, cookie: string): Promise<string> {
   return "the terminal shows the worker, orc knows it from a terminal of the user, and a key takes the worker over";
 }
 
+/** Runs a maintenance target. The prefix keeps it away from the real LaunchAgents of the user. */
+function maintain(target: string, env: NodeJS.ProcessEnv = {}, directory = CLONE) {
+  if (!isMac) throw new Skipped("only on macOS");
+  const { status, stdout, stderr } = spawnSync("make", [target], { cwd: directory, env: { ...process.env, ORC_TRIAL_PREFIX: PREFIX, ...env }, encoding: "utf8" });
+  return { status, stdout, output: `${stdout}${stderr}` };
+}
+
+const TARGETS = { "restart-web": ["web"], "restart-daemon": ["daemon"], "restart-services": ["daemon", "web"] };
+
+async function checkRestarts(pidOf: (command: string) => number): Promise<string> {
+  const status = maintain("status");
+  check(status.status === 0 && /LaunchAgents:\n {2}orc-daemon {2}running\n {2}orc-web {5}running\n/.test(status.stdout) && status.stdout.includes(LEAD), status.output);
+  const times: string[] = [];
+  for (const [target, restarted] of Object.entries(TARGETS)) {
+    const before = { daemon: pidOf("daemon"), web: pidOf("web") };
+    const start = Date.now();
+    const { status, output } = maintain(target);
+    check(status === 0, output);
+    times.push(`${target} ${Math.round((Date.now() - start) / 1000)} s`);
+    for (const [name, pid] of Object.entries(before)) {
+      check((pidOf(name) !== pid) === restarted.includes(name), `${target}: the process of ${name} was ${pid} and is ${pidOf(name)}\n${output}`);
+    }
+  }
+  return times.join(", ");
+}
+
+/** An agent of orc has ORC_DOMAIN in its environment. */
+function checkAgentRefusal(pidOf: (command: string) => number): string {
+  const look = () => [pidOf("daemon"), pidOf("web"), stateOf("lead").created].join();
+  const before = look();
+  const targets = [...Object.keys(TARGETS), "restart-leads", "restart-lead", "restart", "beta-update"];
+  for (const target of targets) {
+    const { status, output } = maintain(target, { ORC_DOMAIN: "trial", DOMAIN: "trial" });
+    check(status !== 0 && output.includes("only the user can"), `${target} did not refuse: ${output}`);
+  }
+  check(look() === before, "something was restarted");
+  return `${targets.length} targets`;
+}
+
+async function checkLeadRestart(): Promise<void> {
+  const { created } = stateOf("lead");
+  const { status, output } = maintain("restart-leads");
+  check(status === 0 && output.includes("Restarted: orc-config trial"), output);
+  check(stateOf("lead").created !== created, "the lead is the old one");
+  await waitFor("a lead that is ready", 15, isLeadReady);
+}
+
+/** `orc service install` has the real names, so an `orc` that refuses this command stands before the real one on PATH. */
+function checkUpdate(): string {
+  if (!isMac) throw new Skipped("only on macOS");
+  if (!existsSync(join(CLONE, ".git"))) throw new Skipped("only in a git clone");
+  const [origin, clone, first] = [join(root, "origin.git"), join(root, "update"), join(root, "update-bin")];
+  run("git", "clone", "-q", "--bare", CLONE, origin);
+  run("git", "clone", "-q", origin, clone);
+  const git = (...args: string[]) => run("git", "-C", clone, "-c", "user.name=trial", "-c", "user.email=trial@example.com", ...args);
+  git("commit", "-q", "--allow-empty", "-m", "new");
+  git("push", "-q", "origin", "HEAD");
+  const next = git("rev-parse", "HEAD");
+  git("reset", "-q", "--hard", "HEAD~1");
+  mkdirSync(first);
+  const text = `#!/bin/sh\n# exec "node" "${clone}/dist/cli.js"\nif [ "$1" = service ]; then echo "orc: the trial stops here" >&2; exit 1; fi\nexec '${process.execPath}' '${CLI}' "$@"\n`;
+  writeFileSync(join(first, "orc"), text, { mode: 0o755 });
+  const { status, output } = maintain("beta-update", { PATH: `${first}:${process.env.PATH}` }, clone);
+  check(status !== 0 && output.includes("the trial stops here") && output.includes("orc service install failed. The new version is built."), output);
+  check(git("rev-parse", "HEAD") === next && existsSync(join(clone, "dist/cli.js")), `the clone is not new, or not built\n${output}`);
+  return "the pull and the build, without orc service install";
+}
+
 /** Kills what the trial started and deletes its directory. */
 async function cleanUp(services: { remove(): Promise<unknown> } | undefined): Promise<void> {
   if (services) await services.remove().catch(() => {});
@@ -523,6 +592,10 @@ async function trial(): Promise<void> {
       check(orc("rm", WORKER).includes("deleted"), "the branch is still there");
       check(!existsSync(join(home, "trial/worktrees/hello")), "the worktree is still there");
     });
+    await step("make shows and restarts the services", () => checkRestarts(pidOf));
+    await step("make refuses for an agent", () => checkAgentRefusal(pidOf));
+    await step("make restarts the leads", withStandIn(checkLeadRestart));
+    await step("make beta-update pulls and builds", checkUpdate);
     await step("a second daemon refuses to start", () => {
       let message = "";
       try {

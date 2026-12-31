@@ -288,7 +288,7 @@ If it is this orc, first do the checks of steps 5, 6 and 7, without `orc init`. 
 - **A repair**: do only the step whose check failed. If one of the two services does not run, start only that one.
 - **One more project**: the user tells `orc-assistant`, for example "Add a lead for ~/projects/web-app", and approves the result. In an older installation, the page can show this lead as `orc-config`.
 - **`~/.orc/domains/orc-config.yaml` is missing**: offer to add `orc-assistant`. After a yes, run `orc init` and `orc lead start orc-config`. `orc init` changes no file that is there. If it is an `unknown command`, orc needs an update first. The services and the other leads need no restart.
-- **An update**: ask first, and say that each lead needs a restart after it. Then follow [Update orc](runbook.md#update-orc). Without `.git` in its directory, orc came [as an archive](runbook.md#update-orc-from-an-archive).
+- **An update**: ask first, and say that each lead needs a restart after it. Then run `make beta-update` in its directory, see [Update orc](runbook.md#update-orc). Without `.git` in its directory, orc came [as an archive](runbook.md#update-orc-from-an-archive).
 
 ## Remove orc
 
