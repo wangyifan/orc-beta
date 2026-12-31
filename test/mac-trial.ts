@@ -21,6 +21,7 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { accessSync, appendFileSync, constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
 import { createServer, type AddressInfo } from "node:net";
 import { homedir, userInfo } from "node:os";
 import { basename, join } from "node:path";
@@ -246,7 +247,7 @@ async function checkLocks(): Promise<string> {
 
 /** The start of a normal setup. Two calls at the same time are the hardest case for "never write over a file". */
 async function checkInit(port: number): Promise<string> {
-  const files = ["config.yaml", "web-token", "domains/orc-config.yaml"].map((file) => join(home, file));
+  const files = ["config.yaml", "domains/orc-config.yaml"].map((file) => join(home, file));
   const init = async () => {
     const child = spawn(process.execPath, [CLI, "init"], { stdio: ["ignore", "pipe", "inherit"] });
     let output = "";
@@ -256,15 +257,13 @@ async function checkInit(port: number): Promise<string> {
   };
   const count = (output: string, word: string) => output.split("\n").filter((line) => line.startsWith(word)).length;
   const both = (await Promise.all([init(), init()])).join("");
-  check(count(both, "wrote") === 3 && count(both, "was there") === 3, `two calls at the same time must write each file one time:\n${both}`);
+  check(count(both, "wrote") === 2 && count(both, "was there") === 2, `two calls at the same time must write each file one time:\n${both}`);
   const look = () => files.map((file) => [readFileSync(file, "utf8"), statSync(file).ino, statSync(file).mtimeMs].join()).join();
   const before = look();
   const again = await init();
-  check(count(again, "was there") === 3 && look() === before, `another call must change nothing:\n${again}`);
+  check(count(again, "was there") === 2 && look() === before, `another call must change nothing:\n${again}`);
 
-  const { mode, size } = statSync(join(home, "web-token"));
-  check((mode & 0o777) === 0o600 && size === 49, `the token has the mode ${(mode & 0o777).toString(8)} and ${size} bytes`);
-  check(!`${both}${again}`.includes(readFileSync(join(home, "web-token"), "utf8").trim()), "orc init prints the token");
+  check(again.includes("The page has no login") && !existsSync(join(home, "web-token")), `a new installation has a token, or orc init does not say that there is none:\n${again}`);
   check(orc("config", "check").includes("has no problem"), "orc config check finds a problem");
   check(orc("persona", "show", "orc-config").includes(`- orc: ${realpathSync.native(CLONE)}\n`), "the persona of orc-assistant does not name the directory of orc");
   appendFileSync(join(home, "config.yaml"), `web: {port: ${port}}\n`);
@@ -335,6 +334,39 @@ interface Page {
   post(action: string, input: object): Promise<void>;
   /** Waits for an event of the page with data that `find` accepts. */
   event<T, R>(name: string, query: Record<string, string>, find: (data: T) => R | undefined): Promise<R>;
+}
+
+/** A new installation has no login. Only a page at a name of this computer can use it. */
+async function checkOpenPage(url: string): Promise<void> {
+  const status = (path: string, headers: Record<string, string> = {}) =>
+    new Promise<number>((resolve, reject) => request(`${url}${path}`, { headers }, (response) => resolve(response.resume().statusCode ?? 0)).on("error", reject).end());
+  check((await status("")) === 200 && (await status("api/proposals")) === 200, "the page needs a login");
+  const others: Record<string, string>[] = [{ host: "evil.example" }, { "sec-fetch-site": "cross-site" }, { origin: "http://evil.example" }];
+  for (const headers of others) {
+    check((await status("api/proposals", headers)) === 403, `another website can use the page: ${JSON.stringify(headers)}`);
+  }
+}
+
+/** Presses Enter for a random token, in a terminal as the user does. */
+async function addToken(url: string): Promise<string> {
+  const { spawn: openPty } = (await import("node-pty")) as typeof import("node-pty");
+  // On Linux, the target would find the real services. The page also sees the token without a restart.
+  const [program, args] = isMac ? ["make", ["web-token"]] : [process.execPath, [CLI, "web-token"]];
+  const terminal = openPty(program, args, { name: "xterm-256color", cols: 200, cwd: CLONE, env: { ...process.env, ORC_TRIAL_PREFIX: PREFIX } });
+  let output = "";
+  let code: number | undefined;
+  terminal.onData((data) => (output += data));
+  terminal.onExit(({ exitCode }) => (code = exitCode));
+  await waitFor("the question for the password", 15, () => output.includes("press Enter for a random one: "));
+  terminal.write("\r");
+  await waitFor("the end of web-token", 60, () => code !== undefined);
+  check(code === 0, output);
+  const file = join(home, "web-token");
+  const { mode, size } = statSync(file);
+  check((mode & 0o777) === 0o600 && size === 49, `the token has the mode ${(mode & 0o777).toString(8)} and ${size} bytes`);
+  check(output.includes(readFileSync(file, "utf8").trim()), "the terminal does not show the random token");
+  check((await fetch(`${url}api/proposals`)).status === 401, "the page has no login after make web-token");
+  return isMac ? "with make web-token" : "with orc web-token, without a restart";
 }
 
 async function logIn(url: string): Promise<Page> {
@@ -467,7 +499,7 @@ async function checkRestarts(pidOf: (command: string) => number): Promise<string
 function checkAgentRefusal(pidOf: (command: string) => number): string {
   const look = () => [pidOf("daemon"), pidOf("web"), stateOf("lead").created].join();
   const before = look();
-  const targets = [...Object.keys(TARGETS), "restart-leads", "restart-lead", "restart", "beta-update"];
+  const targets = [...Object.keys(TARGETS), "web-token", "restart-leads", "restart-lead", "restart", "beta-update"];
   for (const target of targets) {
     const { status, output } = maintain(target, { ORC_DOMAIN: "trial", DOMAIN: "trial" });
     check(status !== 0 && output.includes("only the user can"), `${target} did not refuse: ${output}`);
@@ -571,6 +603,8 @@ async function trial(): Promise<void> {
       return;
     }
     let page: Page | undefined;
+    await step("the page without a login", () => checkOpenPage(url));
+    if (!(await step("a token adds a login", () => addToken(url)))) return;
     await step("login on the page", async () => void (page = await logIn(url)));
     if (!page || !(await step("a draft of the config adds a lead", () => addDomain(page!)))) return;
     await step("lead starts", async () => {

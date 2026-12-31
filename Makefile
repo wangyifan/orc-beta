@@ -1,5 +1,5 @@
 .PHONY: build test typecheck unit clean hooks pty-helper
-.PHONY: help status logs restart-web restart-daemon restart-services restart-leads restart-lead restart beta-update
+.PHONY: help status logs web-token restart-web restart-daemon restart-services restart-leads restart-lead restart beta-update
 
 node_modules: package.json package-lock.json
 	npm ci
@@ -39,5 +39,5 @@ clean:
 
 # The maintenance for the user, see `make help`. An agent of orc can only run the first three.
 # MAKE_COMMAND and not MAKE: with that word in a recipe, `make -n beta-update` would run the update.
-help status logs restart-web restart-daemon restart-services restart-leads restart-lead restart beta-update:
+help status logs web-token restart-web restart-daemon restart-services restart-leads restart-lead restart beta-update:
 	@MAKE='$(MAKE_COMMAND)' scripts/maintain.sh $@

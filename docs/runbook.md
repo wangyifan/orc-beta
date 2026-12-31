@@ -8,7 +8,7 @@
 
 The steps by hand are in [Install details](../README.md#install-details). A coding agent uses [Setup by an agent](agent-setup.md), which also has a check for each step and says how to remove orc.
 
-`orc init` writes the first files into `~/.orc`: the config, the token of the page, and the lead `orc-assistant` (domain `orc-config`), which [sets up all other leads](config.md#changes-with-a-draft) in its chat. It changes no file that is there.
+`orc init` writes the first files into `~/.orc`: the config and the lead `orc-assistant` (domain `orc-config`), which [sets up all other leads](config.md#changes-with-a-draft) in its chat. It changes no file that is there. The page of a new installation has [no login](web-ui.md#login).
 
 The daemon delivers messages, starts queued tasks, and starts leads again after a crash or a reboot. The other commands work without it, but print a warning if they need it.
 
@@ -33,7 +33,8 @@ Run the `make` targets in the directory of orc. `make help` lists all of them. T
 | Add the lead `orc-assistant` to an installation without it | `orc init`, then `orc lead start orc-config`. Nothing else changes. |
 | Change `config.yaml`, a domain or a persona | Use a [draft](config.md#changes-with-a-draft), or edit the file and run `orc config check`. Then see [what the change needs](config.md#what-a-change-needs-to-work). |
 | Restart the page after a change of `web` | `make restart-web`, or `systemctl --user restart orc-web` |
-| Log all browsers out | Delete `~/.orc/web-token`, then run `orc init` |
+| Add a [login](web-ui.md#login) to the page, change its password, or log all browsers out | `make web-token` |
+| Switch the login of the page off | Delete `~/.orc/web-token`, then run `make restart-web` |
 | Clean up | `orc gc --dry-run`, then `orc gc` |
 | Stop orc | `orc service remove`. The agents run on. `orc lead stop <domain>` stops a lead. |
 
@@ -54,7 +55,8 @@ If something does not work:
 
 - **A command warns that the daemon does not run**: look at `systemctl --user status orc-daemon` and its log.
 - **`make build` fails**: `EBADENGINE` means that Node is older than 24. `g++: No such file` or `find Python` means that npm cannot compile `node-pty`: install a C++ compiler, `make` and Python 3.
-- **The web page does not open**: read the log of `orc-web`. After a boot, it tries again every 5 s until Tailscale has its address.
+- **The web page does not open**: read the log of `orc-web`. After a boot, it tries again every 5 s until Tailscale has its address. An address of Tailscale also needs a login: run `make web-token`.
+- **The web page says "this page has no login, so it answers only at localhost"**: open it at http://127.0.0.1:4680, or run `make web-token` to use another name.
 - **A new session shows `waiting (input)`**: run `orc approve <session>`. Claude Code can show the folder trust dialog. If it stays `starting`, look at it with `orc attach <session>`.
 - **A lead went to the background of Claude Code**, for example with `/background` or the left arrow: see [Leads](leads.md#a-lead-in-the-background).
 - **`orc lead stop` says that it cannot see if the lead runs in the background, or that it left a session alone**: look with `claude agents`, and run `claude stop <id>` if the session is the old lead. orc needs `claude agents --json`, which an older Claude Code does not have. If the lead still runs there, each `orc lead start` ends at once.

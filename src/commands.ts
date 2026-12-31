@@ -50,6 +50,10 @@ export interface EarlyContext extends Pick<Context, "env" | "print"> {
   home: string;
 }
 
+async function runWebToken(args: string[], context: Context): Promise<void> {
+  await (await import("./web-token.ts")).runWebToken(args, context);
+}
+
 // Loaded on demand, because it needs packages that no other command needs.
 async function runWeb(args: string[], context: Context): Promise<void> {
   await (await import("./web/command.ts")).runWeb(args, context);
@@ -77,6 +81,7 @@ export const COMMANDS: Command[] = [
   { name: "proposals", args: "ls | approve <id> | reject <id>", summary: "Review global memory proposals", issue: "HAR-74", run: runProposals },
   { name: "compact", args: "[<domain>]", summary: "Ask the leads to clean up their memory", issue: "HAR-74", run: runCompact },
   { name: "web", args: "", summary: "Start the web UI", issue: "HAR-76", run: runWeb },
+  { name: "web-token", args: "[--status]", summary: "Set the password of the web UI, or a random one", issue: "", run: runWebToken },
   { name: "approve", args: "<session> [allow|always|deny|cancel|<number> [<text|@file>]] [--dialog ID]", summary: "Show or answer a permission prompt or question", issue: "HAR-79", run: runApprove },
   { name: "interrupt", args: "<session>", summary: "Stop the present turn, as Escape does in the terminal", issue: "", run: runInterrupt },
   { name: "pr", args: "<session>", summary: "Push the branch and open a pull request", issue: "HAR-81" },

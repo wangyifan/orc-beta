@@ -1,30 +1,6 @@
 # orc on macOS
 
-**Experimental.** The [trial](#trial) passes on one Mac with Apple silicon, with zsh and with bash as the login shell (2026-12-30, over SSH, from an unpacked archive: macOS 26.5.2, Node 25.8.1, tmux 3.6a from Homebrew). It ran `orc init`, the services, a draft of the config with its approval, a lead, a worker, the page and the locks. On 2026-12-31 it passed there again from a clone, with zsh, and also ran the [maintenance targets](runbook.md#runbook) with the `make` of Apple (3.81): `make status`, the restarts of the services and the leads, and the pull and the build of `make beta-update`.
-
-An older version of the trial also ran there one time with the real Claude Code (2026-12-29: 2.1.358, with a subscription, started at the screen, zsh). A lead gave a task to a worker, and orc read the transcripts of both. After a crash of the daemon and of tmux, the service started the lead again, and the lead could read its login and continued its conversation. One step failed because of an error in the trial itself. The error is fixed. The trial has not run again with the real one.
-
-The steps 5 to 7 of [Setup by an agent](agent-setup.md#on-a-mac) also ran there by hand on 2026-12-30, with a temporary home and the stand-in. A browser on another computer used the page through `ssh -L`: the login, a new lead from a draft with "Approve" and "Start", a picture in an answer, the bar with the usage limits, and "Stop".
-
-Not tested yet: `make beta-update` to its end, an Intel Mac, a normal setup from the start (with `npm link`, `orc service install` and the real Claude Code), `orc-assistant` with the real Claude Code, the start of the services after a login or a reboot, a browser on the Mac itself, a plan that you refuse on the page, `/compact`, and a lead or a worker in the background. So run the trial first, also with `--claude`.
-
-This page has only what is different from Linux. The rest of the docs applies to both.
-
-## Trial
-
-The trial builds orc, runs the tests, and then runs `orc init`, the services, the page, a draft of the config, a lead, a worker and the restarts with `make`. It prints "ok" or "FAIL" for each step. It needs a clone of this repo or an unpacked archive, and the programs from [Setup](#setup), but no config. Log in at the screen of the Mac first. Then you can also start it over SSH, but not with `--claude`: the Keychain is closed there, and Claude Code finds no login. Start that one in a terminal at the screen.
-
-```bash
-node test/mac-trial.ts             # with a stand-in for Claude Code: no login, no cost
-node test/mac-trial.ts --claude    # with the real one: you answer its questions about trust
-```
-
-- It uses its own directory in `/tmp`, its own home of orc, tmux sockets, port and LaunchAgents (`orc-trial-daemon` and `orc-trial-web`). It does not write to `~/.orc` or `~/Library/LaunchAgents`. At the end it stops and deletes all of this. Only `node_modules` and `dist` in the directory of orc stay. macOS can show a notification about new background items.
-- With `--claude`, the trial writes the draft of the config itself, and skips the picture, the usage limits, `orc interrupt` and `make restart-leads`. Claude Code also writes to its own files. The trial deletes its transcripts, but `~/.claude.json` keeps the trusted folders of the trial.
-- The services use your login shell. `--shell /bin/bash` or `--shell /bin/zsh` tries another one.
-- `--keep` does not delete the directory, so you can read the logs.
-
-The trial does not log you out. To test the start after a login, install orc, log out and in again, and run `orc ls`.
+orc runs on Linux and macOS. This page has only what is different on a Mac. The rest of the docs applies to both.
 
 ## Setup
 
@@ -68,3 +44,37 @@ The `make` targets of the [runbook](runbook.md#runbook), such as `make status`, 
 ## Remove orc
 
 `orc service remove` deletes the two LaunchAgents. The other steps are in [Remove orc](agent-setup.md#remove-orc). Do not delete `~/.orc/.locks` while orc runs: two daemons could then run at the same time, or two answers could mix in one text field.
+
+## Trial
+
+The trial checks orc on your Mac. You can run it, but orc does not need it. It builds orc, runs the tests, and then runs `orc init`, the services, the page, a draft of the config, a lead, a worker and the restarts with `make`. It prints "ok" or "FAIL" for each step. It needs a clone of this repo or an unpacked archive, and the programs from [Setup](#setup), but no config. Log in at the screen of the Mac first. Then you can also start it over SSH, but not with `--claude`: the Keychain is closed there, and Claude Code finds no login. Start that one in a terminal at the screen.
+
+```bash
+node test/mac-trial.ts             # with a stand-in for Claude Code: no login, no cost
+node test/mac-trial.ts --claude    # with the real one: you answer its questions about trust
+```
+
+- It uses its own directory in `/tmp`, its own home of orc, tmux sockets, port and LaunchAgents (`orc-trial-daemon` and `orc-trial-web`). It does not write to `~/.orc` or `~/Library/LaunchAgents`. At the end it stops and deletes all of this. Only `node_modules` and `dist` in the directory of orc stay. macOS can show a notification about new background items.
+- With `--claude`, the trial writes the draft of the config itself, and skips the picture, the usage limits, `orc interrupt` and `make restart-leads`. Claude Code also writes to its own files. The trial deletes its transcripts, but `~/.claude.json` keeps the trusted folders of the trial.
+- The services use your login shell. `--shell /bin/bash` or `--shell /bin/zsh` tries another one.
+- `--keep` does not delete the directory, so you can read the logs.
+
+The trial does not log you out. To test the start after a login, install orc, log out and in again, and run `orc ls`.
+
+## What is tested
+
+All of this ran on one Mac with Apple silicon:
+
+- **The [trial](#trial) with the stand-in for Claude Code**, over SSH. On 2026-12-30 it passed from an unpacked archive, with zsh and with bash as the login shell (macOS 26.5.2, Node 25.8.1, tmux 3.6a from Homebrew). It ran `orc init`, the services, a draft of the config with its approval, a lead, a worker, the page and the locks. On 2026-12-31 it passed from a clone, with zsh. It also ran the [maintenance targets](runbook.md#runbook) with the `make` of Apple (3.81): `make status`, the restarts of the services and the leads, and the pull and the build of `make beta-update`.
+- **An older version of the trial with the real Claude Code**, one time (2026-12-29: 2.1.358, with a subscription, started at the screen, zsh). A lead gave a task to a worker, and orc read the transcripts of both. After a crash of the daemon and of tmux, the service started the lead again, and the lead could read its login and continued its conversation. One step failed because of an error in the trial itself. The error is fixed. The trial has not run again with the real one.
+- **Parts of [Setup by an agent](agent-setup.md#on-a-mac)**, by hand on 2026-12-30, over SSH, from an unpacked archive, with a temporary home and the stand-in: the checks of step 1, the build, step 5, step 6 with the two `tmux` commands, and step 7 with the page. A browser on another computer used the page through `ssh -L`: the login, a new lead from a draft with "Approve" and "Start", a picture in an answer, the bar with the usage limits, and "Stop".
+
+Not tested yet:
+
+- an Intel Mac
+- the whole setup in a row, with the real Claude Code. These parts of it have not run at all: the installation of a program (step 3), `npm link`, the starter in `~/.local/bin`, the check of a new terminal, and `orc service install` itself. The trial starts the same LaunchAgents under other names.
+- `orc-assistant` with the real Claude Code
+- the start of the services after a login or a reboot
+- `make beta-update` to its end
+- a browser on the Mac itself
+- a plan that you refuse on the page, `/compact`, and a lead or a worker in the background

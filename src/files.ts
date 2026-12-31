@@ -6,6 +6,8 @@ export function replaceFile(file: string, content: string | Uint8Array, mode?: n
   // The names of temporary files start with a dot and end with ".tmp", so no reader takes them for data.
   const temporary = join(dirname(file), `.${basename(file)}.${process.pid}.tmp`);
   mkdirSync(dirname(file), { recursive: true });
+  // A temporary file from before would keep its own mode.
+  if (mode !== undefined) rmSync(temporary, { force: true });
   writeFileSync(temporary, content, { mode });
   renameSync(temporary, file);
 }

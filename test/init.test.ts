@@ -5,11 +5,10 @@ import { afterEach, beforeEach, test } from "node:test";
 import { loadConfig } from "../src/config.ts";
 import { runGc } from "../src/gc.ts";
 import { main } from "../src/main.ts";
-import { readToken } from "../src/web/auth.ts";
 import { Fixture } from "./fixture.ts";
 
 const CHECKOUT = join(import.meta.dirname, "..");
-const FILES = ["config.yaml", "domains/orc-config.yaml", "web-token"];
+const FILES = ["config.yaml", "domains/orc-config.yaml"];
 
 let f: Fixture;
 let home: string;
@@ -48,20 +47,19 @@ test("in an empty home, orc init writes a config that works, with the lead orc-a
   const { displayName, repos, maxWorkers: own } = domains["orc-config"]!;
   assert.deepEqual([displayName, repos, own], ["orc-assistant", { orc: CHECKOUT }, 1]);
   assert.equal((await orc(["config", "check"])).code, 0);
-  assert.deepEqual(readdirSync(home).sort(), ["config.yaml", "domains", "web-token"]);
+  assert.deepEqual(readdirSync(home).sort(), ["config.yaml", "domains"]);
   assert.deepEqual(readdirSync(path("domains")), ["orc-config.yaml"]);
 });
 
-test("only the user can read the token, and orc init never prints it", async () => {
-  const { out, err } = await orc(["init"]);
-  const token = readToken(path("web-token"), home);
-  assert.match(token, /^[0-9a-f]{48}$/);
-  assert.equal(statSync(path("web-token")).mode & 0o777, 0o600);
-  assert.ok(!`${out}${err}`.includes(token));
-  assert.ok(!(await orc(["init"])).out.includes(token));
-  rmSync(path("web-token"));
-  assert.deepEqual(await init(), ["web-token"]);
-  assert.notEqual(readToken(path("web-token"), home), token);
+test("it says that the page has no login, or where the token is, and never prints the token", async () => {
+  const none = /The page has no login: each program and each user of this computer .*\n"make web-token" /;
+  const { out } = await orc(["init"]);
+  assert.match(out, none);
+  assert.match(out, /^ {2}open http:\/\/127\.0\.0\.1:4680$/m);
+  write("web-token", "my-own-token-of-old\n");
+  const again = (await orc(["init"])).out;
+  assert.match(again, /4680 {4}\(the token for the login is in .*\/web-token\)$/m);
+  assert.doesNotMatch(again, /make web-token|has no login|my-own-token/);
 });
 
 test("a second run changes nothing", async () => {
@@ -69,7 +67,7 @@ test("a second run changes nothing", async () => {
   const look = () => FILES.map((file) => [read(file), statSync(path(file)).mtimeMs, statSync(path(file)).ino]);
   const before = look();
   const { out } = await orc(["init"]);
-  assert.equal(out.match(/^was there /gm)?.length, 3);
+  assert.equal(out.match(/^was there /gm)?.length, 2);
   assert.doesNotMatch(out, /^wrote/m);
   assert.deepEqual(look(), before);
 });
@@ -84,13 +82,15 @@ test("on a machine that has orc, it adds only the lead", async () => {
   assert.deepEqual(Object.keys(loadConfig(home).domains), ["orc-config", "web"]);
 });
 
-test("it writes no second token if the config names another file", async () => {
-  write("config.yaml", `max_workers_total: 9\nweb: {port: 4700, token_file: ${f.root}/token}\n`);
-  assert.deepEqual(await init(), ["domains/orc-config.yaml"]);
-  assert.ok(!existsSync(path("web-token")));
-  const { out } = await orc(["init"]);
-  assert.match(out, /^not needed .*web-token \(config\.yaml names .*\/token\)$/m);
-  assert.match(out, /http:\/\/127\.0\.0\.1:4700 /);
+test("it names make web-token before the start if the page cannot start without a login", async () => {
+  for (const web of [`{port: 4700, token_file: ${f.root}/token}`, "{port: 4700, bind: [127.0.0.1, 100.64.0.7]}"]) {
+    write("config.yaml", `max_workers_total: 9\nweb: ${web}\n`);
+    const { out } = await orc(["init"]);
+    assert.match(out, /orc config check\n {2}make web-token .*\n {2}orc service install/);
+    assert.match(out, /http:\/\/127\.0\.0\.1:4700$/m);
+    assert.doesNotMatch(out, /has no login/);
+    assert.deepEqual(readdirSync(home).sort(), ["config.yaml", "domains"]);
+  }
 });
 
 test("it leaves empty and broken files alone, and works with them", async () => {

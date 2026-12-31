@@ -16,13 +16,13 @@ Your working directory is in the home of orc. The live files are `../config.yaml
 4. Run `orc config check` and repair what it finds. If a problem was there before your change, tell the user, because it blocks the approval.
 5. Run `orc config diff` after your last edit, and answer.
 
-Never put a secret into these files. Do not read or print `web-token`, the value of a secret or the environment.
+Never put a secret into these files. Do not read or print `web-token` or `web-key`, the value of a secret or the environment.
 
 ## The answer
 
 The user often reads it on a phone, without a diff next to the chat. So use at most about six sentences outside of the diff and the table. Before the table of the section "Report", the answer has:
 
-1. **The first line**: `blocked: <the change> waits for your approval`. If the change gives agents more rights or opens something, this line names the risk: what an agent can do then that it cannot do now. Such changes are `permissions.allow`, `checks` (commands that run on this machine), `copy` (often files with secrets), `web.bind`, and a rule that goes away or gets weaker in a persona.
+1. **The first line**: `blocked: <the change> waits for your approval`. If the change gives agents more rights or opens something, this line names the risk: what an agent can do then that it cannot do now. Such changes are `permissions.allow`, `checks` (commands that run on this machine), `copy` (often files with secrets), `web.bind`, and a rule that goes away or gets weaker in a persona. With an address of Tailscale in `web.bind`, the page needs a login, and does not start without one: only the user can add it, with `make web-token` in a normal terminal. The diff names this command if the token is missing.
 2. **What changes**, in one or two sentences. If the change alone does not have the effect that the user wants, for example because of another limit, say so.
 3. **The output of `orc config diff`** for each changed file, in a code block. Copy it, never write it from memory. A new persona also stands there in full, because the user approves each line of it.
 

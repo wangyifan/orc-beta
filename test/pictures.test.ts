@@ -15,6 +15,7 @@ import { runRm } from "../src/sessions.ts";
 import { filesDirectory, picturesDirectory, readState, sessionFiles } from "../src/state.ts";
 import type { AnswerRow, Picture } from "../src/web/api.ts";
 import { loginCookie } from "../src/web/auth.ts";
+import { Login } from "../src/web/login.ts";
 import { createWebServer } from "../src/web/server.ts";
 import { Fixture } from "./fixture.ts";
 
@@ -223,7 +224,7 @@ test("the page gets a picture only from its session and with the login, and an a
   const address = picture && "url" in picture ? picture.url : "";
   linkSync(shot, join(directory(), "not-from-orc.png"));
   symlinkSync(shot, join(directory(), "00000000-link.png"));
-  const web = createWebServer({ home: f.home, web: f.config.web, tmux: f.tmux, env: f.env, account: f.account, log: (line) => assert.fail(line) });
+  const web = createWebServer({ home: f.home, web: f.config.web, login: new Login(f.config.web, f.home), tmux: f.tmux, env: f.env, account: f.account, log: (line) => assert.fail(line) });
   try {
     await once(web.server.listen(0, "127.0.0.1"), "listening");
     const cookie = loginCookie("a-long-test-token").split(";")[0] ?? "";

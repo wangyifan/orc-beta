@@ -21,6 +21,7 @@ show_help() {
 Maintenance:
   make status                    Show the version, the services and all sessions
   make logs                      Follow the logs of both services until Ctrl+C
+  make web-token                 Add a login to the page, or change its password
   make restart-web               Restart the page
   make restart-daemon            Restart the daemon
   make restart-services          Restart the page and the daemon
@@ -258,7 +259,22 @@ show_status() {
     done
   fi
   echo
+  # A wrong token is only one part of the state.
+  orc web-token --status 2>&1 || true
   orc ls
+}
+
+# The restart ends the pages that are open without the new login.
+set_token() {
+  orc web-token || exit 1 # orc says why.
+  find_way
+  if [ -z "$way" ]; then
+    printf '\nThe page does not run as a service. If "orc web" runs in a terminal, stop it there and start it again. Otherwise, '
+    no_services
+    return
+  fi
+  echo
+  restart_services 'The new token is there. ' web
 }
 
 follow_logs() {
@@ -355,6 +371,12 @@ main() {
       show_status
       ;;
     logs) follow_logs ;;
+    web-token)
+      require_user 'set the login of the page'
+      find_orc
+      name_other_orc
+      set_token
+      ;;
     restart-web | restart-daemon | restart-services | restart)
       require_user 'restart the services'
       find_orc

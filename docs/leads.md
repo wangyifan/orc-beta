@@ -21,6 +21,13 @@ A lead reads its persona and its permissions only at its start. `orc lead restar
 - A lead answers with `--reply-to` and the id of the message. The id stands above each mail from another lead. orc refuses an id with other characters than letters, digits, `_` and `-`.
 - Messages wait in `~/.orc/<domain>/mailbox/`. The daemon delivers them when the session is `done` or `waiting (idle)` and its input box is empty, and then deletes them.
 
+## Repos and tools of a lead
+
+A lead belongs to one domain, and a domain can have several [repos](config.md). For each task, the lead chooses the repo in which the worker gets its worktree.
+
+- **Your tools work in leads and workers**: the programs on your computer, and the skills, plugins and MCP servers that you added to Claude Code for your user, for example with `claude mcp add --scope user`.
+- **The tools of a repo work only in its workers**: its `.mcp.json` and its `.claude/skills/`. A lead runs in `~/.orc/<domain>/` and not in the repo, so it does not get them.
+
 ## A lead in the background
 
 `/background` and the left arrow move a lead out of its terminal, into the background of Claude Code. It works on there, with its rights and its hooks.

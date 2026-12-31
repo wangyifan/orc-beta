@@ -9,20 +9,26 @@ import type { Tmux } from "../tmux.ts";
 import { findUpload, saveUpload } from "../uploads.ts";
 import { ACTIONS, QUERIES } from "./actions.ts";
 import type { ActionResult, ErrorResult, Sound, UploadResult } from "./api.ts";
-import { findAsset, sendAsset, sendUpload, showWrongToken } from "./assets.ts";
-import { isLoggedIn, isSameOrigin, isToken, loginCookie, readToken } from "./auth.ts";
+import { findAsset, sendAsset, sendUpload, showProblem } from "./assets.ts";
+import { isLoggedIn } from "./auth.ts";
 import { Avatars } from "./avatar.ts";
 import { MAX_FILE_BYTES } from "./filetype.ts";
 import { Live, updatePages } from "./live.ts";
+import type { Login } from "./login.ts";
+import { findRefusal, isFromOtherSite, isSameOrigin } from "./origin.ts";
 import { readSound } from "./sound.ts";
 import { Terminals } from "./terminal.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
+/** Attempts to log in wait in the memory. */
+const MAX_LOGIN_BYTES = 16 * 1024;
 
 export interface WebOptions {
   home: string;
   /** The config from the start of `orc web`. A change of it needs a restart, except for the sounds. */
   web: WebConfig;
+  /** One for all addresses. */
+  login: Login;
   tmux: Tmux;
   env: NodeJS.ProcessEnv;
   /** One for all addresses, so that Claude Code hears the question only once. */
@@ -41,8 +47,7 @@ export interface WebServer {
  * lead, and the order of the leads. Each request reads the files of orc, tmux and the transcripts, and each other action is an
  * orc command. So a restart changes nothing for the agents.
  */
-export function createWebServer({ home, web, tmux, env, account, log }: WebOptions): WebServer {
-  const { tokenFile } = web;
+export function createWebServer({ home, web, login, tmux, env, account, log }: WebOptions): WebServer {
   const makeContext = () => ({ config: loadConfig(home), tmux, env });
   const avatars = new Avatars(log);
   const live = new Live(makeContext, avatars, web, account);
@@ -54,10 +59,21 @@ export function createWebServer({ home, web, tmux, env, account, log }: WebOptio
     const { pathname: path, searchParams } = new URL(request.url ?? "/", "http://localhost");
     response.setHeader("X-Content-Type-Options", "nosniff");
     response.setHeader("Referrer-Policy", "no-referrer");
+    // No other site can show or load an answer. Another program on the same host gets the same cookie. The page and the
+    // files of the user have a longer policy.
+    response.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
+    response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
 
-    const token = readToken(tokenFile, home);
-    if (path === "/login" && method === "POST") return logIn(token, request, response);
-    if (!isLoggedIn(token, request) && !["/login", "/style.css", "/icon.svg", "/vendor/geist.woff2"].includes(path)) {
+    const secret = login.read();
+    if (secret === undefined) {
+      const refusal = findRefusal(request, path, web.bind);
+      if (refusal !== undefined) return sendError(response, 403, refusal);
+      // A site that has opened the page in a new window cannot change its address later.
+      response.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+    }
+    if (path === "/login" && method === "POST" && secret !== undefined) return logIn(request, response);
+    if (path === "/login" && secret === undefined) return void response.writeHead(303, { Location: "/" }).end();
+    if (secret !== undefined && !isLoggedIn(secret, request) && !["/login", "/style.css", "/icon.svg", "/vendor/geist.woff2"].includes(path)) {
       if (path.startsWith("/api/")) return sendError(response, 401, "log in first");
       response.writeHead(303, { Location: "/login" }).end();
       return;
@@ -65,7 +81,7 @@ export function createWebServer({ home, web, tmux, env, account, log }: WebOptio
 
     if (method === "GET") {
       const asset = findAsset(path);
-      if (asset) return sendAsset(request, response, asset, path === "/login" && searchParams.has("wrong") ? showWrongToken : undefined);
+      if (asset) return sendAsset(request, response, asset, path === "/login" ? (html) => showProblem(html, searchParams) : undefined);
       if (path.startsWith("/files/")) {
         const upload = findRequested(path);
         return upload === undefined ? sendError(response, 404, "not found") : sendUpload(response, upload);
@@ -101,6 +117,15 @@ export function createWebServer({ home, web, tmux, env, account, log }: WebOptio
     sendError(response, 404, "not found");
   }
 
+  async function logIn(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    // Otherwise a website could take the time for the attempts of the user.
+    if (isFromOtherSite(request) && request.headers["sec-fetch-site"] !== undefined) return sendError(response, 403, "the request comes from another site");
+    const password = new URLSearchParams((await readBody(request, MAX_LOGIN_BYTES)).toString("utf8")).get("token") ?? "";
+    const result = await login.check(password, request.socket.remoteAddress ?? "", response);
+    if ("cookie" in result) response.writeHead(303, { Location: "/", "Set-Cookie": result.cookie }).end();
+    else response.writeHead(303, { Location: `/login?${result.problem}` }).end();
+  }
+
   /** Sends a sound file of the user. Without one, the answer is empty. The page then uses its own sound. */
   function sendSound(response: ServerResponse, name: string | null): void {
     const sound = SOUNDS.find((known) => known === name);
@@ -114,7 +139,7 @@ export function createWebServer({ home, web, tmux, env, account, log }: WebOptio
     if (file === undefined) response.writeHead(204).end();
     else if ("problem" in file) sendError(response, 404, file.problem);
     // "no-store": a new file at the same path applies after a reload of the page.
-    else response.writeHead(200, { "Content-Type": file.type, "Cache-Control": "no-store", "Cross-Origin-Resource-Policy": "same-origin" }).end(file.content);
+    else response.writeHead(200, { "Content-Type": file.type, "Cache-Control": "no-store" }).end(file.content);
   }
 
   /** Sends the picture of a lead. The request names only the domain, and the server finds the file. */
@@ -124,7 +149,7 @@ export function createWebServer({ home, web, tmux, env, account, log }: WebOptio
     if (avatar === undefined) return sendError(response, 404, "not found");
     // The content of a version never changes. Another version is an old page, or a file that has just changed.
     const cache = query.get("version") === avatar.version ? "private, max-age=86400, immutable" : "no-store";
-    response.writeHead(200, { "Content-Type": avatar.type, "Cache-Control": cache, "Cross-Origin-Resource-Policy": "same-origin" }).end(avatar.content);
+    response.writeHead(200, { "Content-Type": avatar.type, "Cache-Control": cache }).end(avatar.content);
   }
 
   /** Saves the body of the request as a file. It is not an action, because it has another limit and no JSON. */
@@ -161,14 +186,17 @@ export function createWebServer({ home, web, tmux, env, account, log }: WebOptio
 
   server.on("upgrade", (request, connection, head) => {
     connection.on("error", () => connection.destroy());
-    const { pathname, searchParams } = new URL(request.url ?? "/", "http://localhost");
-    let isAllowed = false;
+    let params: URLSearchParams | undefined;
     try {
-      isAllowed = pathname === "/api/terminal" && isLoggedIn(readToken(tokenFile, home), request) && isSameOrigin(request);
+      // An error here would end `orc web`. The path "//" is no valid address, and each website can ask for it.
+      const { pathname, searchParams } = new URL(request.url ?? "/", "http://localhost");
+      const secret = login.read();
+      const isAllowed = secret === undefined ? findRefusal(request, pathname, web.bind) === undefined : isLoggedIn(secret, request);
+      if (pathname === "/api/terminal" && isAllowed && isSameOrigin(request)) params = searchParams;
     } catch (error) {
       log(`error: ${(error as Error).message}`);
     }
-    if (isAllowed) terminals.open(request, connection, head, searchParams);
+    if (params) terminals.open(request, connection, head, params);
     else connection.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
   });
 
@@ -180,12 +208,6 @@ export function createWebServer({ home, web, tmux, env, account, log }: WebOptio
   return { server, stop };
 }
 
-async function logIn(token: string, request: IncomingMessage, response: ServerResponse): Promise<void> {
-  const attempt = new URLSearchParams((await readBody(request)).toString("utf8")).get("token") ?? "";
-  if (isToken(token, attempt.trim())) response.writeHead(303, { Location: "/", "Set-Cookie": loginCookie(token) }).end();
-  else response.writeHead(303, { Location: "/login?wrong" }).end();
-}
-
 async function readBody(request: IncomingMessage, limit = MAX_BODY_BYTES): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -194,7 +216,7 @@ async function readBody(request: IncomingMessage, limit = MAX_BODY_BYTES): Promi
     size += chunk.length;
     if (size > limit) {
       request.resume();
-      throw new OrcError(`the request is too large (at most ${limit / 1024 / 1024} MB)`);
+      throw new OrcError(`the request is too large (at most ${limit < 1024 * 1024 ? `${limit / 1024} KB` : `${limit / 1024 / 1024} MB`})`);
     }
     chunks.push(chunk);
   }

@@ -11,7 +11,7 @@ You can do the steps again at any time. Each step first looks at what is there, 
 1. **Do not run `sudo`.** Give the user the exact command for their own terminal, and wait.
 2. **Do not answer a question of Claude Code for the user.** This applies to the login, the question about trust in a folder, permission prompts, and each question about a setting.
 3. **Do not start Claude Code in a mode that skips permissions, and do not add permission rules** that the user did not ask for.
-4. **Do not print the token of the web UI**, in the chat or in a log. Do not read its file.
+4. **Do not print the token of the web UI**, in the chat or in a log. Do not read its file, and do not run `make web-token`: only the user may see the password. A new installation has no token.
 5. If a command is refused or fails and this page has no answer, stop and tell the user. Do not find a way around it.
 
 ## 1. Look at the computer
@@ -45,7 +45,7 @@ Errors such as "No such file" or "command not found" are answers too: the thing 
 
 | You see | Do this |
 |---|---|
-| `uname` is `Darwin` | Tell the user that orc on macOS is experimental: trials ran on one Mac with Apple silicon, also with the real Claude Code, but nobody has tested an Intel Mac, all steps of this setup in a row, or the start after a reboot there. Ask if they want to try it. If yes, read [macOS](macos.md) first. Then follow this page with the changes in [On a Mac](#on-a-mac). |
+| `uname` is `Darwin` | Read [macOS](macos.md) first, because some steps are different there. Then follow this page with the changes in [On a Mac](#on-a-mac). |
 | `uname` is something else than `Linux` or `Darwin` | Stop. Tell the user that orc does not run on Windows. Nobody has tested WSL. |
 | `inside orc` is not `no` | Stop. You are an agent of orc, and only the user can set up orc. |
 | `~/orc` or `~/.orc` is there, but `orc` is `MISSING` | A setup stopped in the middle, or the user has unpacked an archive of orc. Do all steps: each one does only what is missing. An archive has no `.git`, and orc needs none. |
@@ -61,7 +61,8 @@ Ask everything in one message, with your proposal for each point. Leave out a qu
 |---|---|
 | Only if Node is there, but older than 24: may new terminals use Node 24? Other projects of the user then get it too. | Yes. If no, orc gets its own Node 24, and the terminals and agents keep the old one. |
 | Only if step 1 said `systemd: yes`: must orc start at boot, and run on when the user is logged out? | Yes |
-| Does the user want to open orc from a phone or another computer? This needs [Tailscale](https://tailscale.com) on both. | No, only this computer |
+| Does the user want to open orc from a phone or another computer? This needs [Tailscale](https://tailscale.com) on both, and a login for the page. | No, only this computer |
+| Do other people have an account on this computer? Without a login for the page, they could control the agents of the user. | No. If yes, recommend a [login](web-ui.md#login). |
 
 Say in the same message:
 
@@ -167,29 +168,36 @@ It must print four paths and the line `usage: orc <command> [args]`. Other lines
 orc init
 ```
 
-It writes three files into `~/.orc` and prints `wrote` for each one, or `was there` for a file that it left alone:
+It writes two files into `~/.orc` and prints `wrote` for each one, or `was there` for a file that it left alone:
 
 | File | Content |
 |---|---|
 | `config.yaml` | The limit for workers in all projects: 4 |
-| `web-token` | The token, the password of the web UI. `orc init` does not print it. |
-| `domains/orc-config.yaml` | The lead `orc-assistant`. A domain is one project with one lead, and `orc-config` is the name of this domain in all commands. |
+| `domains/orc-config.yaml` | The lead `orc-assistant`. A domain is one area of work with one lead, often one project, and `orc-config` is the name of this domain in all commands. |
 
 It also prints the next commands. Follow this page in place of them. Do not copy `examples/`: it has values of a project that does not exist. Do not write a domain for a project of the user: `orc-assistant` does it later, and the user approves it.
 
 Only if the user needs it, add to `~/.orc/config.yaml`:
 
 - For another port, `web: {port: 4681}`. Use that port in all addresses of this page.
-- For a phone, the address from `tailscale ip -4`, as in [Web UI](web-ui.md). The user must agree, because the page gives control of their account. Tailscale must have its login first.
+- For a phone, the address from `tailscale ip -4`, as in [Web UI](web-ui.md). The user must agree, because the page gives control of their account. Tailscale must have its login first. The page also needs a login first, or it does not start.
+
+**A login for the page**, only if the user wants one or needs it for a phone: ask them to run this in a new terminal of their own, and wait. They type a password there, or press Enter for a random one. You must not see it:
+
+```bash
+cd ~/orc && make web-token
+```
+
+At this point, the command also says that the services are not there. That is normal before step 6. It writes `~/.orc/web-token`.
 
 Check the result:
 
 ```bash
 orc config check && orc ls && orc persona show orc-config | sed -n '/^# Domain/,/^# Memory/p'
-stat -c '%a %s' ~/.orc/web-token
+orc web-token --status
 ```
 
-It must print `has no problem`, then `no sessions` or a table, then the directory of orc below "Repos", and at the end `600 49`. An error names the file and the key. A token that was there already can have another size.
+It must print `has no problem`, then `no sessions` or a table, then the directory of orc below "Repos", and at the end if the page has a login. An error names the file and the key. "other computers can reach the address" means that the user has to add the login first.
 
 ## 6. Start the services
 
@@ -221,7 +229,7 @@ Check after 3 seconds: `tmux -L orcd ls` must show `daemon` and `web`. If one is
 
 ```bash
 orc lead start orc-config
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4680/login    # must be 200
+curl -sL -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4680/login    # must be 200
 sleep 5; orc ls
 ```
 
@@ -252,7 +260,7 @@ The setup is complete when the lead is ready. Do not send a test prompt: it uses
 Tell the user, with the real values:
 
 - **The page**: http://127.0.0.1:4680. If the user works over SSH, they first run `ssh -L 4680:127.0.0.1:4680 <this computer>` on their own computer.
-- **The token**: it is in `~/.orc/web-token`. They show it in their own terminal with `cat ~/.orc/web-token`. It gives full control of the agents, so they must not share it.
+- **The login**: the page has none, so each program and each user of this computer can control the agents there. The user adds a login with `make web-token` in `~/orc`. Recommend it if other people use this computer. If there is a login already, the user types their password. `cat ~/.orc/web-token` in their own terminal shows it. They must not share it.
 - **What is where**: orc in `~/orc`, all data in `~/.orc`, the limit of 4 workers at the same time (`max_workers_total`), and what else you installed or changed (Node, Claude Code, a line in `~/.bashrc`, linger).
 - **What to do now**: open the page, select `orc-assistant`, and answer the question about trust if it is open. Then write to it: "Add a lead for ~/projects/web-app", with the path of their own repo. The lead looks at the repo and proposes the rest. Claude Code can ask before the lead reads the repo. The user approves the result with "Approve" and starts the new lead with "Start". That lead gets the work, and it asks about trust one time too, as the first worker of each repo does.
 - **A later change of the config**, such as one more project or worker: the user tells `orc-assistant`. In commands, its name is `orc-config`.
@@ -264,9 +272,7 @@ Tell the user, with the real values:
 
 ## On a Mac
 
-The steps are the same, with these changes. If a step fails, stop and tell the user.
-
-Nobody has done the whole setup on a Mac yet. On 2026-12-30, these parts ran on one Mac with Apple silicon, over SSH, from an unpacked archive and with a stand-in for Claude Code: the checks of step 1, the build, step 5, step 6 with the two `tmux` commands, and step 7 with the page. The [trial](macos.md#trial) starts the LaunchAgents of `orc service install` under other names. Not run there: the installation of a program (step 3), `npm link`, the starter in `~/.local/bin`, the check of a new terminal, `orc service install` itself, and these steps with the real Claude Code.
+The steps are the same, with these changes. What ran on a Mac so far is in [What is tested](macos.md#what-is-tested).
 
 | Step | On a Mac |
 |---|---|
@@ -274,7 +280,6 @@ Nobody has done the whole setup on a Mac yet. On 2026-12-30, these parts ran on 
 | 2 | Leave out the question about the start at boot: orc starts at the login at the screen. Say that the agents stop while the Mac sleeps, and that a repo in `~/Documents`, `~/Desktop`, `~/Downloads` or iCloud Drive must move before it gets a lead. |
 | 3 | Packages: the user runs `xcode-select --install`, and `brew install tmux`. If `node` is 24 or later, but its path has `homebrew` or `Cellar`, ask the user if you may install Node 24 with nvm, because [the next `brew upgrade` can stop orc](macos.md#setup). |
 | 4 | In the last check, use the shell from step 1, and call it with `-lic` in place of `-ic`. A missing directory goes into PATH in `~/.zprofile` or `~/.bash_profile`. |
-| 5 | The check of the token is `stat -f '%Lp %z' ~/.orc/web-token`. |
 | 6 | Run `orc service install`, and nothing with `loginctl` or `systemctl`. The user must be logged in at the screen. Check: `launchctl print gui/$(id -u)/orc-daemon` and the same for `orc-web` must end with 0. If not, read `~/.orc/logs/daemon.log` and `~/.orc/logs/web.log`. If macOS or the company does not allow the services, or the login shell is not bash or zsh, use the two `tmux` commands of the way without systemd, in a terminal at the screen. |
 | 7 | If you work over SSH, start the lead with the button on the page, so that Claude Code can read its login. |
 
@@ -285,7 +290,7 @@ Nobody has done the whole setup on a Mac yet. On 2026-12-30, these parts ran on 
 If it is this orc, first do the checks of steps 5, 6 and 7, without `orc init`. In step 7, look at the leads that are there and start none. Tell the user what works and what does not, and ask what they want: repair it, add a project, or update orc. Do not ask the questions of step 2 if the computer has the answer.
 
 - **Find its directory**: `readlink -f "$(command -v orc)"` ends with `dist/cli.js`. Use that directory and not `~/orc`. If the file is a starter from step 4, `cat` it: it has the path.
-- **Keep** the config, the token and the services. Do not install a second copy, and do not run `make build` there without a question: running agents use these files.
+- **Keep** the config, the login of the page and the services. Do not install a second copy, and do not run `make build` there without a question: running agents use these files.
 - **A repair**: do only the step whose check failed. If one of the two services does not run, start only that one.
 - **One more project**: the user tells `orc-assistant`, for example "Add a lead for ~/projects/web-app", and approves the result. In an older installation, the page can show this lead as `orc-config`.
 - **`~/.orc/domains/orc-config.yaml` is missing**: offer to add `orc-assistant`. After a yes, run `orc init` and `orc lead start orc-config`. `orc init` changes no file that is there. If it is an `unknown command`, orc needs an update first. The services and the other leads need no restart.

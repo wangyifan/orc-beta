@@ -17,6 +17,7 @@ import type { ChatQuote, PromptRow } from "../src/web/api.ts";
 import { loginCookie } from "../src/web/auth.ts";
 import { MAX_FILE_BYTES, refusalOf, typeOf } from "../src/web/filetype.ts";
 import { shortQuote } from "../src/web/quotes.ts";
+import { Login } from "../src/web/login.ts";
 import { createWebServer, type WebServer } from "../src/web/server.ts";
 import { FakeTui } from "./fake-tui.ts";
 import { Fixture } from "./fixture.ts";
@@ -45,7 +46,7 @@ beforeEach(async () => {
   writeFileSync(join(f.home, "web-token"), `${TOKEN}\n`, { mode: 0o600 });
   await f.run(runLead, "start", "web");
   await f.startWorker();
-  web = createWebServer({ home: f.home, web: f.config.web, tmux: f.tmux, env: f.env, account: f.account, log: (line) => assert.fail(line) });
+  web = createWebServer({ home: f.home, web: f.config.web, login: new Login(f.config.web, f.home), tmux: f.tmux, env: f.env, account: f.account, log: (line) => assert.fail(line) });
   await once(web.server.listen(0, "127.0.0.1"), "listening");
   url = `http://127.0.0.1:${(web.server.address() as AddressInfo).port}`;
   cookie = loginCookie(TOKEN).split(";")[0] ?? "";

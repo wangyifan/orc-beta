@@ -4,14 +4,15 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4c4f57?style=flat" alt="License: MIT" /></a>
-  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20(experimental)-4c4f57?style=flat" alt="Platform: Linux, and macOS (experimental)" />
+  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS-4c4f57?style=flat" alt="Platform: Linux and macOS" />
   <img src="https://img.shields.io/badge/Node-24%20or%20later-4c4f57?style=flat" alt="Node 24 or later" />
 </p>
 
 <h3 align="center">Many Claude Code agents on one machine, and one lead per project to talk to.</h3>
 
 <p align="center">
-  You tell a lead what you want. The lead plans the work, gives tasks to workers, reviews the results and reports to you.
+  A lead is the expert for one domain, such as a project. It knows the goal, keeps the facts in its memory, and works with several repos and <a href="docs/leads.md#repos-and-tools-of-a-lead">your tools</a>.
+  You tell it what you want. The lead plans the work, gives tasks to workers, reviews the results and reports to you.
   Each worker is a Claude Code session with its own git worktree, branch and tmux session.
   You see and steer all of them from the browser, the phone or the terminal.
 </p>
@@ -24,7 +25,7 @@
 
 ## 1. Open Claude Code
 
-On Linux or macOS (experimental). [Get Claude Code](https://code.claude.com/docs/en/overview)
+On Linux or macOS. [Get Claude Code](https://code.claude.com/docs/en/overview)
 
 ## 2. Paste this
 
@@ -35,7 +36,17 @@ Follow docs/agent-setup.md in that repo step by step.
 
 ## 3. Answer its questions
 
-They are about `sudo`, your login and the trust in a directory. Then open http://127.0.0.1:4680, the page of orc.
+They are about `sudo`, your login and the trust in a directory.
+
+## 4. Talk to orc-assistant
+
+This lead creates your other leads, for example one for each project. Open http://127.0.0.1:4680, select `orc-assistant` and write:
+
+```text
+Add a lead for ~/projects/shop
+```
+
+Press "Approve", then "Start", and give the new lead its first task. [What happens on the way](#first-lead-and-first-task)
 
 More: [requirements, installation by hand, update](#install-details)
 
@@ -107,9 +118,9 @@ Write to a worker yourself when you want to change its course. Its lead waits an
 
 ### Answer from the phone
 
-A permission prompt or a question of Claude shows as buttons with the options of Claude Code. Only you can answer, not a lead. Your phone reaches the page through [Tailscale](https://tailscale.com).
+A permission prompt or a question of Claude shows as buttons with the options of Claude Code. Only you can answer, not a lead. Your phone reaches the page through [Tailscale](https://tailscale.com), with a login.
 
-[Docs →](docs/web-ui.md)
+[Docs →](docs/web-ui.md#login)
 
 </td>
 <td width="50%">
@@ -238,7 +249,7 @@ Use one board for each problem, and none for separate tasks: each post costs the
 
 Agents: read [docs/agent-setup.md](docs/agent-setup.md) before you run a command. It has the exact steps, the questions for the user, and the checks.
 
-**Requirements.** Linux, or macOS (experimental: read [macOS](docs/macos.md) first), Node 24 or later, tmux 3.2 or later, git, a C++ compiler with `make` and Python 3 (npm compiles one package), and [Claude Code](https://code.claude.com/docs/en/overview) with a login.
+**Requirements.** Linux or macOS (some steps are [different on a Mac](docs/macos.md)), Node 24 or later, tmux 3.2 or later, git, a C++ compiler with `make` and Python 3 (npm compiles one package), and [Claude Code](https://code.claude.com/docs/en/overview) with a login.
 
 **By hand.** Run these commands:
 
@@ -247,7 +258,7 @@ git clone https://github.com/wangyifan/orc-beta.git
 cd orc                    # orc runs from this directory later, so do not move it
 make build
 npm link                  # puts `orc` on PATH
-orc init                  # writes the config, the token of the page and the first lead into ~/.orc
+orc init                  # writes the config and the first lead into ~/.orc
 orc service install       # two systemd user services, or two LaunchAgents on macOS
 loginctl enable-linger    # only Linux: start them at boot, and keep them when you log out
 orc lead start orc-config
@@ -255,7 +266,7 @@ orc lead start orc-config
 
 On a Linux without systemd, run `orc daemon` and `orc web` in two terminals in place of the two lines with `service` and `loginctl`.
 
-`orc init` changes no file that is there. The lead that you start is `orc-assistant`: it creates all other leads. Commands call it `orc-config`.
+`orc init` changes no file that is there. The lead that you start is `orc-assistant`: it creates all other leads. Commands call it `orc-config`. Go on with [step 4](#4-talk-to-orc-assistant).
 
 **Update.** Run `make beta-update` in the directory of orc (since `v0.6.0`). It gets the new version, builds it, and restarts the services and the leads. An older version and an installation from an archive have [another way](docs/runbook.md#update-orc). `make status` shows what runs, and `make help` lists all targets.
 
@@ -263,13 +274,14 @@ On a Linux without systemd, run `orc daemon` and `orc web` in two terminals in p
 
 **Each lead and each worker uses your limits.** It is a full Claude Code session, so it counts toward the limits of your Claude subscription, or toward your API costs. More workers at the same time use them up faster. You set how many run at the same time with [`max_workers` and `max_workers_total`](docs/config.md). With a subscription, the bar at the bottom of the left column shows how much of the [5-hour and the weekly limit](docs/status-and-pings.md#usage-limits) is used.
 
-1. Open http://127.0.0.1:4680 and log in with the token. `cat ~/.orc/web-token` shows it.
-2. Select `orc-assistant`. At the first start, Claude Code asks if you trust its directory. Answer in the chat.
-3. Tell it which project needs a lead, for example: "Add a lead for ~/projects/shop". The repo needs a commit and a branch `main` or `master`, or a remote with a default branch. `orc-assistant` looks at the repo and proposes a name, a goal, the checks and the number of workers. Claude Code can ask you before it reads the repo.
-4. Correct what is wrong in the chat. Then press "Approve", and "Start" for the new lead.
-5. Select the new lead, answer the same question about trust, and tell it what you want, for example: "Let a worker add a test for the login. Report when it is done."
-6. The worker shows below the lead. For a new repo, it asks about trust one time too.
-7. The lead reviews the result and reports to you. The work is on the branch `orc/shop/<task>`. Ask the lead to merge it, or do it yourself.
+[Step 4](#4-talk-to-orc-assistant) of the installation creates your first lead. This happens on the way:
+
+1. At the first start of a lead, Claude Code asks if you trust its directory. Answer in the chat, for `orc-assistant` and later for the new lead.
+2. The repo needs a commit and a branch `main` or `master`, or a remote with a default branch. `orc-assistant` looks at the repo and proposes a name, a goal, the checks and the number of workers. Claude Code can ask you before it reads the repo.
+3. Correct what is wrong in the chat before you press "Approve". Then "Start" is below "Next steps".
+4. Select the new lead, and tell it what you want, for example: "Let a worker add a test for the login. Report when it is done."
+5. The worker shows below the lead. For a new repo, it asks about trust one time too.
+6. The lead reviews the result and reports to you. The work is on the branch `orc/shop/<task>`. Ask the lead to merge it, or do it yourself.
 
 Tell `orc-assistant` also about each later change, for example "the shop lead may run 3 workers".
 
@@ -284,11 +296,13 @@ orc read shop/lead         # the last answer
 ```
 
 > [!WARNING]
-> The token of the web UI gives full control of your agents, and so of your user account. The page listens only on localhost and Tailscale addresses. Read [Web UI](docs/web-ui.md) before you open it to your phone.
+> **A new installation has no login.** Each program and each user of this computer can open the page and control your agents, and so your user account. Other computers and other websites cannot.
+>
+> `make web-token` in the directory of orc adds a login. Use it if other people have an account on this computer. A phone or another computer needs it in each case: read [Login](docs/web-ui.md#login) first.
 
 ## What it does not do
 
-orc works only with Claude Code, for one user on one machine. It runs on Linux. macOS is experimental: a trial ran on one Mac with Apple silicon, also with the real Claude Code, but nobody has tested an Intel Mac, a normal setup, or the start after a reboot. See [macOS](docs/macos.md). It has no version for Windows, runs no agents on other hosts, and has no accounts for a team. It does not open pull requests by itself.
+orc works only with Claude Code, for one user on one machine with Linux or macOS. It has no version for Windows, runs no agents on other hosts, and has no accounts for a team. It does not open pull requests by itself.
 
 orc is not a sandbox. An agent runs as your user, with the permission rules of Claude Code. The limits between projects and roles stop mistakes, not an agent that wants to get around them.
 
@@ -298,7 +312,7 @@ orc is not a sandbox. An agent runs as your user, with the permission rules of C
 |---|---|
 | [Setup by an agent](docs/agent-setup.md) | The exact steps and checks for a coding agent that installs orc |
 | [Setup and runbook](docs/runbook.md) | Services, logs, updates, what happens after a crash, and what to do if something does not work |
-| [macOS](docs/macos.md) | Experimental: what is different on a Mac, what is tested there, and the trial |
+| [macOS](docs/macos.md) | What is different on a Mac, a trial that you can run, and what is tested there |
 | [Config](docs/config.md) | All files and keys in `~/.orc`, the model and effort of workers, domains |
 | [Tasks](docs/tasks.md) | `orc new`, `send`, `read`, `approve`, `rm`, `resume` and `gc`, the queue, names, boards |
 | [Leads](docs/leads.md) | Start and stop a lead, mail, handoffs, direct work with a worker |

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { DAEMON_LOCK } from "../src/daemon-status.ts";
@@ -71,7 +71,16 @@ test("install reports a missing token, a systemd error and a missing linger", as
   await assert.rejects(service("install"), /only the user can change the services/);
   f.callerDomain = undefined;
   writeFileSync(join(f.home, "web-token"), "short");
-  await assert.rejects(service("install"), /at least 16 characters/);
+  await assert.rejects(service("install"), /at least 8 characters/);
+});
+
+test("install works without a token, but not with an address that other computers can reach", async () => {
+  rmSync(join(f.home, "web-token"));
+  assert.match(await service("install"), /^started/);
+  calls.length = 0;
+  f.bind = ["127.0.0.1", "100.64.0.7"];
+  await assert.rejects(service("install"), /the page has no login, .* 100\.64\.0\.7 .*make web-token/);
+  assert.deepEqual(calls, []);
 });
 
 test("the text of a unit file does not change without a reason", () => {

@@ -68,9 +68,12 @@ export function sendAsset(request: IncomingMessage, response: ServerResponse, fi
   else response.writeHead(200, { "Content-Type": type }).end(content);
 }
 
-/** The login page has no script. The text is fixed: nothing from the request goes into the page. */
-export function showWrongToken(html: string): string {
-  return html.replace(/(<p id="wrong"[^>]*) hidden>/, "$1>This token is wrong.");
+const PROBLEMS = { wrong: "This token is wrong.", busy: "Too many attempts at the same time. Try again." };
+
+/** The login page has no script. The texts are fixed: nothing from the request goes into the page. */
+export function showProblem(html: string, query: URLSearchParams): string {
+  const text = query.has("wrong") ? PROBLEMS.wrong : query.has("busy") ? PROBLEMS.busy : undefined;
+  return text === undefined ? html : html.replace(/(<p id="wrong"[^>]*) hidden>/, `$1>${text}`);
 }
 
 /**
@@ -83,9 +86,7 @@ export function sendUpload(response: ServerResponse, path: string): void {
   const headers = {
     "Content-Type": type !== undefined && isImage(type) ? type : "application/octet-stream",
     "Content-Disposition": `${isImage(type) ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(shownName(basename(path)))}`,
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-    // Another program on the same host gets the same cookie, and it must not show the file.
-    "Cross-Origin-Resource-Policy": "same-origin",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox",
     // The content of a name never changes.
     "Cache-Control": "private, max-age=86400, immutable",
   };

@@ -399,6 +399,21 @@ test("each key of the config needs what it really needs", async () => {
   }
 });
 
+test("a change that needs a login names make web-token, because the page would not start again", async () => {
+  const command = async (web: string) => {
+    await draft({ "config.yaml": `max_workers_total: 4\nweb: ${web}\n` });
+    const { effects } = await view();
+    await config("reject");
+    return effects?.restartWeb ?? "";
+  };
+  const open = "{bind: [127.0.0.1, 100.64.0.7]}";
+  assert.match(await command("{port: 4000}"), /^(systemctl|launchctl) /);
+  assert.equal(await command(open), `make -C '${join(import.meta.dirname, "..")}' web-token`);
+  assert.match(await command(`{token_file: ${f.root}/none}`), /^make .* web-token$/);
+  writeFileSync(join(f.home, "web-token"), "a-long-test-token\n", { mode: 0o600 });
+  assert.match(await command(open), /^(systemctl|launchctl) /);
+});
+
 test("a display name works at once, and the diff has it", async () => {
   await lead("start", "web");
   await draft({ "domains/web.yaml": domain("web", "display_name: Shop AI\n") });

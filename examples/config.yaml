@@ -7,11 +7,13 @@ worker:
   model: opus
   effort: high
 
-# The web UI (`orc web`). The page works from a phone if `bind` has the address from `tailscale ip -4`.
+# The web UI (`orc web`). The page works from a phone if `bind` has the address from `tailscale ip -4`. It then needs a
+# login: run `make web-token` in the directory of orc first.
 web:
   port: 4680
   bind: [127.0.0.1]
-  # The file with the token for the login. Without the key, it is web-token in ~/.orc.
+  # The file with the token for the login, which `make web-token` writes. Without the key, it is web-token in ~/.orc, and
+  # without that file, the page has no login.
   # token_file: ~/.orc/web-token
   # Sound files of your own (WAV, MP3, M4A, AAC or OGG, at most 1 MB). Without a key, the page has its own sound.
   # sounds:

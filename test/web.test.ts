@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { EventEmitter, once } from "node:events";
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -25,6 +25,7 @@ import { isLoggedIn, loginCookie, readToken } from "../src/web/auth.ts";
 import type { Avatars } from "../src/web/avatar.ts";
 import { runWeb } from "../src/web/command.ts";
 import { Live, updatePages } from "../src/web/live.ts";
+import { Login } from "../src/web/login.ts";
 import { orderFile } from "../src/web/order.ts";
 import { createWebServer, type WebServer } from "../src/web/server.ts";
 import { type Terminal, Tmux } from "../src/tmux.ts";
@@ -61,7 +62,7 @@ afterEach(() => {
 });
 
 async function start(): Promise<void> {
-  web = createWebServer({ home: f.home, web: loadConfig(f.home).web, tmux: f.tmux, env: f.env, account: f.account, log: (line) => log.push(line) });
+  web = createWebServer({ home: f.home, web: loadConfig(f.home).web, login: new Login(loadConfig(f.home).web, f.home), tmux: f.tmux, env: f.env, account: f.account, log: (line) => log.push(line) });
   await once(web.server.listen(0, "127.0.0.1"), "listening");
   url = `http://127.0.0.1:${(web.server.address() as AddressInfo).port}`;
 }
@@ -138,16 +139,31 @@ test("the login page says that the token was wrong, and shows nothing of the req
 
 test("a token file must be private and long", () => {
   const file = join(f.home, "web-token");
-  assert.equal(readToken(file, f.home), TOKEN);
+  const read = (bind = ["127.0.0.1"], tokenFile = file) => readToken({ tokenFile, bind }, f.home);
+  assert.equal(read(), TOKEN);
   chmodSync(file, 0o644);
-  assert.throws(() => readToken(file, f.home), /other users can read the web token/);
+  assert.throws(() => read(), /other users can read the web token/);
   chmodSync(file, 0o600);
-  writeFileSync(file, "short");
-  assert.throws(() => readToken(file, f.home), /at least 16 characters/);
+  for (const text of ["", "\n", "7-chars\n"]) {
+    writeFileSync(file, text);
+    assert.throws(() => read(), /at least 8 characters/);
+  }
+  writeFileSync(file, "8--chars\n");
+  assert.equal(read(), "8--chars");
+});
+
+test("only the default file can be missing, and only if no other computer can reach the page", () => {
+  const file = join(f.home, "web-token");
+  const read = (bind: string[], tokenFile = file) => readToken({ tokenFile, bind }, f.home);
   rmSync(file);
-  assert.throws(() => readToken(file, f.home), /the web token is missing\. Run "orc init"/);
-  // "orc init" does not create another file.
-  assert.throws(() => readToken(join(f.home, "none"), f.home), /the web token is missing\. Create it with:\n.*openssl .*\/none\)/);
+  for (const bind of [["127.0.0.1"], ["::1"], ["127.0.0.2", "127.0.0.1"]]) assert.equal(read(bind), undefined);
+  for (const address of ["100.64.0.7", "fd7a:115c:a1e0::1", "::ffff:100.64.0.7"]) {
+    assert.throws(() => read(["127.0.0.1", address]), new RegExp(`the page has no login, and other computers can reach the address ${address} .*make web-token`));
+  }
+  assert.throws(() => read(["127.0.0.1"], join(f.home, "none")), /the web token is missing: there is no file .*\/none\. Run "make web-token"/);
+  // For example a link to a disk that is not there.
+  symlinkSync(join(f.root, "gone"), file);
+  assert.throws(() => read(["127.0.0.1"]), /the web token is missing/);
 });
 
 test("an action needs the origin of the page, because other programs on the host get the same cookie", async () => {
@@ -156,6 +172,14 @@ test("an action needs the origin of the page, because other programs on the host
     assert.equal((await act("rm", { session: "web/t" }, headers))[0], 403);
   }
   assert.ok(existsSync(f.worktree("t")));
+});
+
+test("a WebSocket with a path that is no address does not end the server", async () => {
+  // A script of any website can open this one, and it needs no login for it.
+  const socket = new WebSocket(`${url.replace("http", "ws")}//`, { headers: { origin: "http://evil.example" }, handshakeTimeout: 2_000 });
+  const [error] = (await once(socket, "error")) as [Error];
+  assert.match(error.message, /403/);
+  assert.equal((await get("/")).status, 200);
 });
 
 test("the page has a policy against scripts from other places", async () => {
@@ -551,7 +575,7 @@ test("a question that no hook reports reaches the page, and goes away again", as
 });
 
 test("after an action, the pages of all addresses get the change at once", async () => {
-  const other = createWebServer({ home: f.home, web: loadConfig(f.home).web, tmux: f.tmux, env: f.env, account: f.account, log: (line) => log.push(line) });
+  const other = createWebServer({ home: f.home, web: loadConfig(f.home).web, login: new Login(loadConfig(f.home).web, f.home), tmux: f.tmux, env: f.env, account: f.account, log: (line) => log.push(line) });
   await once(other.server.listen(0, "127.0.0.1"), "listening");
   const addresses = [url, `http://127.0.0.1:${(other.server.address() as AddressInfo).port}`];
   try {

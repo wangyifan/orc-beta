@@ -8,9 +8,9 @@
 | [`personas/<domain>.md`](personas-and-memory.md#personas) | `goal` in the front matter | text below it |
 | `domains/<domain>.yaml` | `name`, `repos`, `max_workers` | [`display_name`](#display-name), `copy`, `checks`, `permissions.allow`, [`notify`](status-and-pings.md), `worker.model`, `worker.effort`, `avatar`, `avatar_color` (see [Pictures of the leads](web-ui.md#pictures-of-the-leads)) |
 
-`orc init` writes the first files: `config.yaml`, the token of the page (`web-token`), and the domain [`orc-config`](#changes-with-a-draft). It writes only what is missing and never changes a file that is there, so you can run it at any time. Only you can run it, not an agent.
+`orc init` writes the first files: `config.yaml` and the domain [`orc-config`](#changes-with-a-draft). It writes only what is missing and never changes a file that is there, so you can run it at any time. Only you can run it, not an agent. After `orc init`, the page has no login. [`make web-token`](web-ui.md#login) adds one.
 
-`web.token_file` is the path of another file for the token. No other user can have the right to read it, and the token has at least 16 characters. `orc init` does not create this file. If it is missing, `orc web` prints the command that does.
+`web.token_file` is the path of another file for the token of the page. No other user can have the right to read it, and the token has at least 8 characters. `make web-token` writes this file. If the key is there and the file is missing, `orc web` does not start. `orc web` also needs a token if `web.bind` has an address of Tailscale.
 
 The loader rejects unknown keys and reports all problems at once. A wrong file in `web.sounds` is not an error: the page then uses the sound of orc and says why. A wrong file or a wrong name in `avatar` is not an error either: the page then shows letters, and the log of `orc web` says why. But a wrong `avatar_color` is an error, as for the other keys. The loader also does not look at the repos or the personas: `orc config check` does.
 
@@ -58,7 +58,7 @@ Each approval is a commit in `~/.orc/config.git`, a local git directory. If you 
 | Persona, `repos`, `copy`, `max_workers`, `checks`, `permissions.allow` | `orc lead restart <domain>`, if the lead runs. The limit itself applies at once, and only the persona of the lead has the old number. |
 | `repos` of a domain, or a new or removed domain | Also `orc lead restart orc-config`, because this lead can read the repos of all domains |
 | A new domain | `orc lead start <domain>` |
-| `web`, except `web.sounds` | A restart of `orc-web`, see the [runbook](runbook.md#runbook) or [macOS](macos.md#services) |
+| `web`, except `web.sounds` | A restart of `orc-web`, see the [runbook](runbook.md#runbook) or [macOS](macos.md#services). If the page then needs a login and has none, `make web-token`, which also restarts it. |
 | `display_name`, `notify`, `worker`, `avatar`, `avatar_color`, `web.sounds`, `max_workers_total` | Nothing |
 
 Workers that run keep what they had at their start.

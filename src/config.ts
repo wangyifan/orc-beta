@@ -113,6 +113,11 @@ WEB_NETWORKS.addAddress("::1", "ipv6");
 WEB_NETWORKS.addSubnet("100.64.0.0", 10);
 WEB_NETWORKS.addSubnet("fd7a:115c:a1e0::", 48, "ipv6");
 
+// The part of them that only this computer can reach.
+const LOOPBACK = new BlockList();
+LOOPBACK.addSubnet("127.0.0.0", 8);
+LOOPBACK.addAddress("::1", "ipv6");
+
 // Directories in ~/.orc and in ~/.orc/memory have these names, and messages name these senders.
 const RESERVED = ["domains", "logs", "memory", "personas", "global", "proposals", "orc", "user", "lead"];
 
@@ -120,6 +125,11 @@ export function orcHome(env: NodeJS.ProcessEnv = process.env): string {
   // Absolute, because git and tmux run in other directories.
   const home = resolve(env.ORC_HOME || join(homedir(), ".orc"));
   return isMac ? realPath(home) : home;
+}
+
+/** True if no other computer can reach the IP address. */
+export function isLoopback(address: string): boolean {
+  return LOOPBACK.check(address, isIPv6(address) ? "ipv6" : "ipv4");
 }
 
 /** The address of the page. */
@@ -196,7 +206,7 @@ export function parseConfig(home: string, source: ConfigSource): { config: Confi
   return { config: { home, maxWorkers, domains, allDomains: domains, web }, problems };
 }
 
-/** The only token file that `orc init` creates. */
+/** Without this file, the page has no login. Another file of `web.token_file` must be there. */
 export function defaultTokenFile(home: string): string {
   return join(home, "web-token");
 }

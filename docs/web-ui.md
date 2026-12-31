@@ -1,6 +1,6 @@
 # Web UI
 
-Open http://127.0.0.1:4680 and log in with the token. To use it from a phone, add the Tailscale address of this computer to `config.yaml`, and open `http://<address>:4680`:
+Open http://127.0.0.1:4680. A new installation has [no login](#login). To use the page from a phone, first run `make web-token` in the directory of orc. Then add the Tailscale address of this computer to `config.yaml`, run `make restart-web`, and open `http://<address>:4680`:
 
 ```yaml
 web:
@@ -73,7 +73,23 @@ web:
   In a dialog in the terminal, Shift+Enter adds a new line to a text field and does nothing on an option.
 - The server keeps only the files that you add to a prompt, [the pictures in the answers](#pictures-in-an-answer), [the robot of each lead](#pictures-of-the-leads), and the order of the leads in `~/.orc/lead-order.json`. Without this file, the leads have the order of their names. It reads the files of `orc`, tmux and the transcripts, and each button that changes a session is an `orc` command. You can stop and restart it at any time. Unsent text, files, quotes and notes are only in the page. If "Write mail" fails, the dialog shows the reason and keeps your text.
 - It accepts only localhost and Tailscale addresses for `bind`. The connection is HTTP, and Tailscale encrypts it.
-- **The token gives full control of your agents, and so of your user account.** A login lasts 30 days. To log everybody out, write a new token.
+
+## Login
+
+**The page gives full control of your agents, and so of your user account.** A new installation has no login. Then each program and each user of this computer can use the page, and so can your agents: they could answer their own permission prompts there. Add a login if other people have an account on this computer, or if you want to use the page from a phone or another computer:
+
+```bash
+make web-token    # in the directory of orc
+```
+
+Type a password with at least 8 characters, or press Enter for a random one. Your password does not show. The command writes `~/.orc/web-token`, which only you can read, and restarts the page, so that the open pages need the login too. Only you can run it, in a terminal, and not an agent. `make status` says if the page has a login.
+
+- **To change the password**, or to log all browsers out, run `make web-token` again. A login lasts 30 days.
+- **To see it again**, run `cat ~/.orc/web-token`.
+- **To switch the login off**, delete `~/.orc/web-token` and run `make restart-web`. Without the restart, the page answers with an error: a file that got lost never opens a page that had a login.
+- **After wrong passwords, orc looks at one attempt each second**, for all browsers together. If somebody tries many, your login can take a few seconds.
+
+Without a login, the page answers only at `localhost`, `127.0.0.1`, `[::1]` and the other localhost addresses of `web.bind`, with each port. So `ssh -L` works, but a proxy with another name, such as `tailscale serve`, needs the login. Other websites in your browser cannot read the page, use it or show it in a frame. A link to the page works. With an address of Tailscale in `web.bind` and no token, `orc web` does not start.
 
 ## Changes of the config
 

@@ -23,6 +23,7 @@ export class Fixture {
   readonly claudeConfig = join(this.root, "claude-config");
   readonly domains: Record<string, Domain> = {};
   maxWorkers = 4;
+  bind = ["127.0.0.1"];
   /** Claude Code never answers, so no page gets the bar with the usage. */
   readonly account = new PresentAccount(() => new Promise(() => {}));
   readonly env: NodeJS.ProcessEnv = {
@@ -62,7 +63,7 @@ export class Fixture {
   }
 
   get config(): Config {
-    const web = { port: 0, bind: ["127.0.0.1"], tokenFile: join(this.home, "web-token"), sounds: {} };
+    const web = { port: 0, bind: this.bind, tokenFile: join(this.home, "web-token"), sounds: {} };
     return { home: this.home, maxWorkers: this.maxWorkers, domains: this.domains, allDomains: this.domains, web };
   }
 

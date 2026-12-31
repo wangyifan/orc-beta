@@ -4,12 +4,14 @@ import { CONFIG_DOMAIN, type Config, type Domain, findDomain, parseConfig, type 
 import { type Draft, sourceOf, type Texts } from "./draft.ts";
 import { OrcError } from "./errors.ts";
 import { isMac } from "./macos.ts";
+import { CHECKOUT } from "./init.ts";
 import { memoryHeading } from "./memory.ts";
 import { configSection, type Overlay, parseOverlay, readOverlay } from "./persona.ts";
 import { sessionPermissions } from "./settings.ts";
 import { LEAD, readStates, sessionFiles } from "./state.ts";
 import { leadTranscripts } from "./transcript.ts";
 import type { ConfigEffects } from "./web/api.ts";
+import { readToken } from "./web/auth.ts";
 
 /**
  * What a change of the config needs to work. Nothing here knows the keys of the config: a lead reads its persona and its
@@ -46,7 +48,7 @@ export function findEffects(home: string, { base, files }: Draft, after: Config)
   return {
     restartLeads: restart.map(({ name }) => name),
     startLeads: Object.keys(after.domains).filter((name) => !Object.hasOwn(before.domains, name)),
-    ...(partOfWeb(before.web) !== partOfWeb(after.web) && { restartWeb: RESTART_WEB }),
+    ...(partOfWeb(before.web) !== partOfWeb(after.web) && { restartWeb: restartWeb(after) }),
   };
 }
 
@@ -59,7 +61,7 @@ export function findOpenEffects(config: Config, env: NodeJS.ProcessEnv, started:
   return {
     restartLeads: names.filter((name) => hasOldConfig(config, name)),
     startLeads: names.filter((name) => name !== CONFIG_DOMAIN && isNew(config.home, env, name)),
-    ...(partOfWeb(started) !== partOfWeb(config.web) && { restartWeb: RESTART_WEB }),
+    ...(partOfWeb(started) !== partOfWeb(config.web) && { restartWeb: restartWeb(config) }),
   };
 }
 
@@ -71,6 +73,17 @@ function isNew(home: string, env: NodeJS.ProcessEnv, domain: string): boolean {
 }
 
 const RESTART_WEB = isMac ? "launchctl kickstart -k gui/$(id -u)/orc-web" : "systemctl --user restart orc-web";
+
+/** With an address for other computers and without a token, a page that restarts would not come back. */
+function restartWeb({ web, home }: Config): string {
+  try {
+    readToken(web, home);
+    return RESTART_WEB;
+  } catch {
+    // It asks for the password and then restarts the page.
+    return `make -C '${CHECKOUT}' web-token`;
+  }
+}
 
 /** `orc web` reads these one time, at its start. It reads the sounds at each request. */
 function partOfWeb({ port, bind, tokenFile }: WebConfig): string {

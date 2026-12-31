@@ -30,7 +30,7 @@ export async function runService(args: string[], context: Context, run: Run = ru
   if (action === "install") {
     // Loaded here, because no other command than "web" needs it.
     const { readToken } = await import("./web/auth.ts");
-    readToken(context.config.web.tokenFile, context.config.home); // Without it, the web service would fail again and again.
+    readToken(context.config.web, context.config.home); // After an error here, the web service would fail again and again.
   }
   if (platform === "darwin") await (action === "install" ? installAgents : removeAgents)(context, run);
   else await (action === "install" ? install : remove)(context, run);

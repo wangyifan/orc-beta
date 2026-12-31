@@ -51,6 +51,8 @@ const ORC = `#!/bin/sh
 case $* in
   --version) cat "$S/version" ;;
   ls) cat "$S/ls" ;;
+  'web-token --status') echo 'The page has no login' ;;
+  web-token) echo "orc $*" >>"$S/calls"; [ ! -f "$S/no-change" ] || { echo 'orc: nothing was changed' >&2; exit 1; } ;;
   daemon) [ ! -f "$S/broken-daemon" ] || { echo 'orc: broken'; exit 1; }; echo '2026-12-31T00:00:00Z daemon started' ;;
   web) [ ! -f "$S/broken-web" ] || { echo 'orc: broken'; exit 1; }; echo '${ADDRESS}' ;;
   'service install')
@@ -147,6 +149,27 @@ test("systemd: a restart of both services, then the leads", () => {
   assert.match(readFileSync(join(state, "journalctl"), "utf8"), /-u orc-web --since @\d+ /);
 });
 
+test("web-token sets the password and restarts only the page", () => {
+  run("systemd");
+  assert.match(passes("web-token"), /Restarting orc-web with systemd\n {2}orc-web {5}answers at/);
+  assert.deepEqual(calls(), ["orc web-token", "systemctl restart orc-web.service"]);
+  rmSync(join(state, "calls"));
+  set("no-change");
+  fails("web-token", /^orc: nothing was changed\n$/);
+  assert.deepEqual(calls(), ["orc web-token"]);
+});
+
+test("web-token without a service says how to start the page, and is no error", () => {
+  set("bus");
+  assert.match(passes("web-token"), /The page does not run as a service\..*Start them with:\n {2}orc service install\n$/);
+  assert.deepEqual(calls(), ["orc web-token"]);
+});
+
+test("status says if the page has a login", () => {
+  run("systemd");
+  assert.match(passes("status"), /\nThe page has no login\nSESSION/);
+});
+
 test("macOS: a restart of one service with launchctl", () => {
   run("launchd");
   assert.match(passes("restart-web"), /with LaunchAgents\n {2}orc-web {5}answers at/);
@@ -237,8 +260,8 @@ test("restart-lead takes one domain, and without it lists them", () => {
 test("an agent of orc can only look", () => {
   run("systemd");
   const agent = { ORC_DOMAIN: "web", DOMAIN: "web" };
-  for (const target of ["restart-web", "restart-daemon", "restart-services", "restart-leads", "restart-lead", "restart", "beta-update"]) {
-    fails(target, /only the user can (restart|update) /, agent);
+  for (const target of ["web-token", "restart-web", "restart-daemon", "restart-services", "restart-leads", "restart-lead", "restart", "beta-update"]) {
+    fails(target, /only the user can (restart|update|set) /, agent);
   }
   assert.deepEqual(calls(), []);
   assert.match(passes("status", agent), /^orc v1 in .*the clone\nThe services run with systemd:\n {2}orc-daemon {2}active\n/);
