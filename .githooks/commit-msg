@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stops a commit if semantic-release cannot read its message. `make hooks` switches this hook on.
+exec "$(dirname "$0")/../scripts/commit-message.sh" file "$1"

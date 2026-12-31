@@ -1,0 +1,3 @@
+# Private notes and the parts that only GitHub needs. This applies to each `git archive`, also to the source archives of GitHub.
+/.claude export-ignore
+/.github export-ignore

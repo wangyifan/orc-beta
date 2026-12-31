@@ -1,0 +1,40 @@
+[38;5;174m▎[39m [38;5;248mrisky[39m [38;5;248mactions[39m [38;5;248mand[39m [38;5;248mprompt[39m [38;5;248minjection[39m [38;5;248mbefore[39m [38;5;248mexecuting,[39m [38;5;248mruns[39m [38;5;248mthe[39m [38;5;248mones[39m [38;5;248mit[39m [38;5;248massesses[39m [38;5;248mas[39m [38;5;248mlower-risk,[39m [38;5;248mand[39m
+[38;5;174m▎[39m [38;5;248mblocks[39m [38;5;248mthe[39m [38;5;248mrest.[39m
+[38;5;174m▎[39m [38;5;248mhttps://code.claude.com/docs/en/permission-modes[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231mhello[39m
+
+[49m                                                                           [38;5;248m04:50 PM[39m [38;5;248mclaude-opus-5-6[39m
+[38;5;231m●[39m Pick one:
+
+  - A
+  - B
+
+  Done.
+
+[38;5;248m✻[39m [38;5;248mBaked for 0s · done 4:50 PM[39m
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/model[39m [49m
+[38;5;248m  ⎿  [39mKept model as [38;5;153mOpus 5.6 (default)[39m
+
+[38;5;248m[48;5;236m❯[39m [38;5;231m/model[39m [49m
+[38;5;248m  ⎿  [39mKept model as [38;5;153mOpus 5.6 (default)[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231mshow FAKE[39m
+
+[49m                                                                           [38;5;248m04:51 PM[39m [38;5;248mclaude-opus-5-6[39m
+[38;5;231m●[39m This is how it looks:
+
+  [38;5;153m────────────────────────────────────────────────────────────[39m
+   [38;5;153mTrust this folder?[39m
+
+   [38;5;153m❯ No, exit[39m
+     [38;5;153mYes, I[39m [38;5;153mtrust this folder[39m
+
+   [38;5;153menter to confirm · esc to cancel[39m
+
+[38;5;248m✻[39m [38;5;248mWorked for 0s · done 4:51 PM[39m
+
+[2m────────────────────────────────────────────────────────────────────────────────────────────────────
+[0m[39m[49m  [38;5;248mShowing detailed transcript ·[39m [38;5;248mctrl+o to toggle · ctrl+e to show all[39m                       [38;5;248mverbose
+

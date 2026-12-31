@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": [],
+    // A file without an import and an export is a classic script. The page needs one, see theme-early.ts.
+    "moduleDetection": "legacy",
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src/browser"],
+  "exclude": []
+}

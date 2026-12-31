@@ -1,0 +1,15 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [38;5;248mPlanning: /home/dev/.claude/plans/lucky-forging-crystal-of-52374148-818f-47b1-9de4-25c90aa28ebc.md[39m
+
+  [1mAsk [0m[39m[49m Size ✔  [1;7m Extras ✔ [0m[39m[49m  Submit
+
+  Which extras?
+   [38;5;153m [38;5;248m1. [39m[ ] Nuts
+       [38;5;153m    [38;5;248mAdd nuts.[39m
+    [38;5;248m2. [39m[ ] Milk
+           [38;5;248mAdd milk.[39m
+  [38;5;153m❯[38;5;248m 3. [38;5;114m[✔][39m typed
+           extra
+       [1mNext[0m[39m[49m
+
+  [38;5;248m↑/↓ to navigate · enter to confirm · ctrl+g to edit in Emacs · esc to cancel[39m

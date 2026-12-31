@@ -1,0 +1,24 @@
+[38;5;248m✻ Baked for 7s · done 2:16 AM[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231m[from: user] Use the Edit tool to change "export const a = 1;" to "export [39m
+  [38;5;231mconst a = 10;" in lib.ts. Nothing else.[39m
+
+[38;5;248m[49m● [1m[39mUpdate[0m[39m[49m(lib.ts)
+
+[38;5;153m────────────────────────────────────────────────────────────────────────────────
+ [1mEdit file[0m[39m[49m
+ [38;5;248mlib.ts[39m
+[38;5;239m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+[38;5;174m[48;5;52m 1 -[38;5;231mexport const a = 1;
+[38;5;114m[48;5;22m 1 +[38;5;218mexport[38;5;231m [38;5;81mconst[38;5;231m a = [48;5;28m10[48;5;22m;
+[38;5;239m[49m [2m[39m2  [0m[38;5;204m[49mexport [38;5;81mconst [39mb = [38;5;141m20[39m;
+ [2m3  [0m[38;5;204m[49mexport [38;5;81mconst [39mc = [38;5;141m30[39m;
+[38;5;239m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ [39mDo you want to make this edit to [1mlib.ts[0m[39m[49m?
+ [38;5;153m❯ [38;5;248m1. [38;5;153mYes[39m
+[38;5;153m   [38;5;248m2. [39mYes, and switch to [1maccept edits (auto-approve file edits and common file[0m[39m[49m
+[1m      commands) [0m[39m[49mfor this session [1m(shift+tab)[0m[39m[49m
+   [38;5;248m3. [39mNo
+
+ [38;5;248mtab to amend · ctrl+x r to report unwanted prompt · esc to cancel[39m
+

@@ -1,0 +1,24 @@
+#!/bin/sh
+# Stops a push if a commit that the remote does not have contains a secret. `make hooks` switches this hook on.
+#
+# usage: pre-push <name of the remote> <url>
+# stdin: <local ref> <local id> <remote ref> <remote id>, one line for each ref
+set -eu
+new='' known=''
+while read -r local_ref local_id _ remote_id; do
+  # An id of zeros is a ref that does not exist: a deleted branch here, a new branch on the remote.
+  case "$local_id" in *[!0]*) ;; *) continue ;; esac
+  if ! git rev-parse --quiet --verify "$local_id^{commit}" >/dev/null; then
+    echo "pre-push: $local_ref is not a commit, so gitleaks cannot scan it." >&2
+    exit 1
+  fi
+  new="$new $local_id"
+  # After a push of somebody else, the commit of the remote can be missing here.
+  case "$remote_id" in
+    *[!0]*) if git rev-parse --quiet --verify "$remote_id^{commit}" >/dev/null; then known="$known $remote_id"; fi ;;
+  esac
+done
+if [ -z "$new" ]; then exit 0; fi
+# Without a name for the remote, git gives the URL twice, and there are no remote branches to compare with.
+if [ "$1" != "$2" ]; then known="$known --remotes=$1"; fi
+exec "$(dirname "$0")/../scripts/gitleaks.sh" history "$new --not $known" >/dev/null

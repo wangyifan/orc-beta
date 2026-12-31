@@ -1,0 +1,24 @@
+
+  颜色是 [1mGreen[0m[39m[49m。
+
+  [38;5;153mdone: 用户选择的颜色是 Green[39m
+  [38;5;153mbranch: orc/m5a/ask, 0 commits[39m
+  [38;5;153mchecks: none (domain 没有定义 checks)[39m
+
+[38;5;248m✻ Sautéed for 5s · done 2:16 AM[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231m[from: user] Use the AskUserQuestion tool now: ask "Which size?" with the [39m
+  [38;5;231moptions Small and Large. Then answer.[39m
+
+[49m────────────────────────────────────────────────────────────────────────────────
+  [1mAsk [0m[38;5;248m[49m· [39mSize
+
+  Which size?
+  [38;5;153m❯ [38;5;248m1. [38;5;153mSmall[39m
+       [38;5;248mChoose small[39m
+    [38;5;248m2. [39mLarge
+       [38;5;248mChoose large[39m
+    [38;5;248m3. Type something else[39m
+
+  [38;5;248m↑/↓ to navigate · enter to select · esc to cancel[39m
+

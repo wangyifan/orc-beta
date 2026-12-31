@@ -1,0 +1,50 @@
+ 4. [1mStart the job each night[0m[39m[49m
+    - Use the queue of the import.
+    - Send the result to the log.
+
+ [1mExample of the log[0m[39m[49m
+
+ nightly index
+ ────────────────────────────────────────
+ products    40000
+ pages       80
+ ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ switched to products-2026-12-29
+
+ [1mRisks[0m[39m[49m
+
+ - A new product shows in the search only the next morning.
+   - The page of the shop says so to the seller.
+ - Two indexes need twice the disk for one hour.
+   - The disk has 60 GB free, and one index has 4 GB.
+ - The job can overlap with the backup at 02:30.
+   - The job writes nothing to the main database.
+
+ [1mTests[0m[39m[49m
+
+ - [ ] An empty shop gives an empty index.
+ - [ ] A page that fails two times does not stop the job.
+ - [ ] A different number of products does not switch the alias.
+ - [x] The import of 100 rows calls no function of the search.
+
+ Run them with [38;5;153mnpm test -- search[39m.
+
+ [1mWay back[0m[39m[49m
+
+ 1. Set [38;5;153mSEARCH_INDEX=live [39min the config of the shop.
+ 2. Start [38;5;153mnpm run index:full [39mone time.
+ 3. Put the call of [38;5;153mupdateIndex [39mback.
+
+ [2m▎ [0;3m[39m[49mThe old index stays for 7 days, so step 2 is only needed after that.[0m[39m[49m
+[38;5;239m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+[38;5;153m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m Would you like to proceed?
+
+ [38;5;153m❯ [38;5;248m1. [38;5;153mYes, and use auto mode[39m
+   [38;5;248m2. [39mYes, manually approve edits
+   [38;5;248m3. Tell Claude what to change[39m
+      [38;5;248mshift+tab to approve with this feedback[39m
+ [38;5;220m↑ 45 more lines[39m
+ [38;5;248mctrl+g to edit in Vim · ~/.claude…/precious-yawning-blossom-of-c315c0f4-eb95-4de9-ae1f-1de29361c5ca.md · esc to cancel[39m
+

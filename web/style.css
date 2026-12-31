@@ -1,0 +1,3093 @@
+@font-face {
+  font-family: Geist;
+  src: url("/vendor/geist.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Hack;
+  src: url("/fonts/hack-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Hack;
+  src: url("/fonts/hack-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Hack;
+  src: url("/fonts/hack-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Hack;
+  src: url("/fonts/hack-bolditalic.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  /*
+   * The surfaces are matt and differ by a small step. Depth comes from these steps, not from edges or shadows:
+   * the page is the lowest surface, and what lies on a surface is one step above it.
+   */
+  --page: light-dark(#fbfbfb, #161617);
+  /* The left column, and the frame around the page. */
+  --shell: light-dark(#eeeef0, #212123);
+  /* A part of the page: a prompt, code, the text field, a question. */
+  --raised: light-dark(#f1f1f3, #212123);
+  /* A dialog, a menu or a notice, above everything. */
+  --float: light-dark(#ffffff, #212123);
+  --field: light-dark(#eaeaec, #2c2c2f);
+  /* What the user can use: a button, a chip, a row under the pointer. */
+  --lifted: light-dark(#e5e5e7, #2c2c2f);
+  /* The row or the tab that is open, and a button under the pointer. */
+  --active: light-dark(#dbdbde, #38383b);
+  /* Only between two parts with the same surface. */
+  --line: light-dark(#dcdcdf, #2f2f32);
+
+  /* The levels of text: titles, text to read, and everything that the user does not have to read. */
+  --ink: light-dark(#161618, #ededef);
+  --text: light-dark(#2e2e33, #d2d2d6);
+  --soft: light-dark(#5a5a61, #a7a7ad);
+  /* The one action that a page expects. */
+  --primary: light-dark(#38383c, var(--ink));
+  --on-primary: var(--page);
+
+  /* What waits for the user: a session, or the messages of the lead until the release. Also the yellow of a bar that shows how much is used. */
+  --signal: #f0b23e;
+  --on-signal: #2b1d00;
+  --signal-text: light-dark(#825100, #f0b23e);
+  /* A dot or an edge has no text in it, so it needs more contrast with the surface. */
+  --signal-mark: light-dark(#ad6900, #f0b23e);
+  /* A worker that the user has taken from its lead. A filled shape, because an error has only a dot and a text. */
+  --taken: light-dark(#c23b31, #c4473c);
+  --on-taken: #ffffff;
+  --good: light-dark(#1b8450, #58b684);
+  --error: light-dark(#c03a30, #ec8a7f);
+  --error-text: light-dark(#b0302a, #ec8a7f);
+  --added: light-dark(#dcf1e1, #1c2c22);
+  --removed: light-dark(#fae2df, #362220);
+  /* The messages of the user: the landmarks of the strip next to the chat, and the bar in the chat. */
+  --own: light-dark(#2f6fd6, #6ea8ff);
+
+  --backdrop: light-dark(rgb(0 0 0 / 35%), rgb(0 0 0 / 55%));
+  /* Behind a picture over the page, and the edge of that picture. The same in both themes. */
+  --stage: rgb(0 0 0 / 93%);
+  --edge: rgb(255 255 255 / 30%);
+  /* Selected text in the terminal. */
+  --selection: #4a4a4a;
+
+  /* The distances. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  /* Above and below the text of a row or a tab that the user can select. */
+  --row: 6px;
+  /* The corners grow with the part: code in a line, a control or a row, a panel. */
+  --r1: 4px;
+  --r2: 8px;
+  --r3: 16px;
+  /* The lines of icons and rings. */
+  --stroke: 1.5px;
+  /* The height of a button. */
+  --control: 32px;
+  --avatar: 36px;
+  /* The largest width of the chat and of the answer area below it. */
+  --chat: 66rem;
+  /* The width of the strip next to the chat. */
+  --strip: 80px;
+
+  /* The sizes of text. Weight and brightness make the other levels. */
+  --small: 0.9rem;
+  --large: 1.07rem;
+  /* Hack has no Chinese characters. The fonts for them come after those with more symbols. */
+  --mono-system: ui-monospace, "SF Mono", "Cascadia Mono", "DejaVu Sans Mono", "PingFang SC", "Noto Sans Mono CJK SC", "Noto Sans CJK SC", monospace;
+  /* The terminal reads this list too. */
+  --mono: Hack, var(--mono-system);
+  font: 14px/1.5 Geist, system-ui, sans-serif;
+  scrollbar-color: var(--active) transparent;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 346px minmax(0, 1fr);
+  height: 100dvh;
+  margin: 0;
+  background: var(--shell);
+  color: var(--text);
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+h2 {
+  color: var(--ink);
+  font-size: var(--large);
+  font-weight: 600;
+}
+
+a {
+  color: inherit;
+}
+
+pre,
+code {
+  font-family: var(--mono);
+  font-size: 0.89em;
+}
+
+pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * macOS makes the strokes of light text thicker, and the terminal of the user does not. Code in a sentence
+ * is not here, because it would look thinner than the words around it.
+ */
+pre,
+.screen,
+.hunk .heading,
+.line {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:focus-visible {
+  outline: 2px solid var(--soft);
+  outline-offset: 2px;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: var(--control);
+  padding: var(--s1) var(--s3);
+  border: 0;
+  border-radius: var(--r2);
+  background: var(--lifted);
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled),
+a.button:hover {
+  background-color: var(--active);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+button.primary:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--primary) 85%, var(--page));
+}
+
+button.round {
+  width: var(--control);
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* A button that shows its surface only under the pointer. */
+button.quiet {
+  background: none;
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+input,
+textarea {
+  width: 100%;
+  padding: var(--s2) var(--s3);
+  border: 0;
+  border-radius: var(--r2);
+  background: var(--field);
+  color: var(--ink);
+}
+
+/* The ring of a field lies on its edge, because a field is as wide as the text around it. */
+:is(input, textarea):focus-visible {
+  outline-offset: -2px;
+}
+
+::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
+small,
+time {
+  color: var(--soft);
+  font-size: var(--small);
+}
+
+time {
+  font-variant-numeric: tabular-nums;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+
+.problem {
+  grid-column: 1 / -1;
+  padding: var(--s2) var(--s4);
+  background: var(--removed);
+  color: var(--error-text);
+  white-space: pre-wrap;
+}
+
+/* The left column: the leads, and the workers of the lead that is open. */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  grid-row: 2;
+  min-height: 0;
+  padding: var(--s3) var(--s2) calc(var(--s2) + env(safe-area-inset-bottom));
+}
+
+.sidebar header {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  min-height: var(--control);
+  padding: 0 0 0 var(--s2);
+}
+
+/* The switches for the theme and the sound. The badge stands next to them. */
+.sidebar :is(.theme, .sound) {
+  width: var(--control);
+  padding: 0;
+  color: var(--soft);
+}
+
+.sidebar :is(.theme, .sound):hover {
+  color: var(--ink);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: calc(-1 * var(--s1)) auto calc(-1 * var(--s1)) calc(-1 * var(--s2));
+  padding: var(--s1) var(--s2);
+  color: var(--ink);
+  font-size: var(--large);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.brand img {
+  width: 24px;
+  height: 24px;
+  /* The corners of the tile in the file. */
+  border-radius: 25%;
+  /* In the dark theme, the tile has the color of the column. Without its edge, the logo looks indented. */
+  outline: 1px solid light-dark(transparent, var(--line));
+  outline-offset: -1px;
+}
+
+.badge {
+  position: relative;
+  min-height: 0;
+  padding: 0 var(--s2);
+  background: var(--signal);
+  color: var(--on-signal);
+  font-size: var(--small);
+  font-weight: 600;
+}
+
+.badge:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--signal) 88%, var(--on-signal));
+}
+
+/* The area for the click is higher than the badge. */
+.badge::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--row)) 0;
+}
+
+.sidebar h2 {
+  padding: var(--s4) var(--s2) var(--s2);
+  color: var(--soft);
+  font-size: var(--small);
+  font-weight: 500;
+}
+
+.leads {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  /* For the place where a lead lands. */
+  position: relative;
+}
+
+.lead,
+.worker {
+  /* The color of the row. The status dot has an edge or a hole in it. */
+  --under: var(--shell);
+  display: grid;
+  grid-template-columns: var(--avatar) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--s3);
+  padding: var(--s2);
+  border-radius: var(--r2);
+  background: var(--under);
+  text-decoration: none;
+}
+
+.lead,
+.worker {
+  position: relative;
+}
+
+/*
+ * A double click folds the workers. It must not select text, and a double tap must not zoom. A long press starts a drag,
+ * so iOS must not show its menu for the link.
+ */
+.lead {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.worker {
+  padding-block: var(--row);
+}
+
+.lead:hover,
+.worker:hover {
+  --under: var(--lifted);
+}
+
+.lead:has([aria-current]),
+.worker[aria-current] {
+  --under: var(--active);
+}
+
+.lead .name,
+.worker .name,
+.lead .message,
+.worker .message,
+.worker .id {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lead .name {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.lead .name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r2);
+}
+
+.lead .name:focus-visible {
+  outline: 0;
+}
+
+.lead .name:focus-visible::after {
+  outline: 2px solid var(--soft);
+  outline-offset: -2px;
+}
+
+.lead time {
+  justify-self: end;
+}
+
+/* The user drags a lead. The other rows make place, and the frame shows where the lead lands. */
+.leads.dragging,
+.leads.dragging * {
+  cursor: grabbing;
+}
+
+.leads.dragging > :is(.lead, .worker) {
+  transition: transform 0.15s ease-out;
+}
+
+.track,
+.slot {
+  position: absolute;
+  inset-inline: 0;
+}
+
+.track {
+  top: 0;
+}
+
+.slot {
+  border: 1px dashed var(--soft);
+  border-radius: var(--r2);
+}
+
+/* The held lead follows the pointer without a delay. */
+.leads.dragging > .grabbed {
+  --under: var(--active);
+  z-index: 1;
+  background: none;
+  transition: none;
+}
+
+/* One surface under the lead and its workers, because the list has gaps between the rows. The list cuts off what is beside it. */
+.lead.grabbed::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: var(--grabbed);
+  border-radius: var(--r2);
+  background: var(--active);
+  box-shadow: inset 0 0 0 1px var(--soft), 0 10px 14px -8px rgb(0 0 0 / 45%);
+}
+
+.headline {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+
+/*
+ * The area for the click is larger than the text: up to the name, near to the time, and above and below the line.
+ * The negative margins keep the height of the row. The width has a place for two digits, so that "+10" moves nothing.
+ */
+.more,
+.more:hover:not(:disabled) {
+  --reach: 3px;
+  position: relative;
+  flex: none;
+  justify-content: start;
+  min-width: calc(3ch + 2 * var(--s2));
+  min-height: 0;
+  margin: calc(-1 * var(--reach)) calc(-1 * var(--s2)) calc(-1 * var(--reach)) 0;
+  padding: var(--reach) var(--s1);
+  /* A round corner takes no click. */
+  border-radius: 0;
+  background: none;
+  color: var(--soft);
+  font-size: var(--small);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.more span {
+  padding: 0 var(--s1);
+  border-radius: var(--r1);
+}
+
+.more:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.more:hover span {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.more:focus-visible {
+  outline: 0;
+}
+
+.more:focus-visible span {
+  outline: 2px solid var(--soft);
+  outline-offset: 0;
+}
+
+.lead .message,
+.worker .message,
+.worker .id {
+  color: var(--soft);
+  font-size: var(--small);
+}
+
+.lead .message,
+.worker .message,
+.worker .id {
+  grid-column: 2 / -1;
+}
+
+[data-status="needs-user"] .name,
+[data-status="unread"] .name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* The capsule is wider than the name, so that the names of all workers stay in one line. */
+.worker .taken {
+  justify-self: start;
+  max-width: calc(100% + var(--s2));
+  margin-left: calc(-1 * var(--s2));
+  padding: 0 var(--s2);
+  border-radius: var(--r2);
+  background: var(--taken);
+  color: var(--on-taken);
+  font-weight: 600;
+}
+
+.worker .taken ~ :is(.id, .message) {
+  margin-top: 2px;
+}
+
+/* The messages of all workers stand in one column. */
+.worker time {
+  min-width: 2.2em;
+  text-align: right;
+}
+
+.worker:has(.held) {
+  grid-template-columns: var(--avatar) minmax(0, 1fr) auto auto;
+}
+
+.held {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 0 var(--s2);
+  border-radius: var(--r2);
+  background: var(--signal);
+  color: var(--on-signal);
+  font-size: var(--small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.held .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* Only for screen readers. */
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+[data-status="needs-user"] .message,
+.session-status[data-status="needs-user"] .status {
+  color: var(--signal-text);
+  font-weight: 550;
+}
+
+/* A result that the user has not read. After that, the row looks like one that is idle. */
+[data-status="unread"] .message {
+  color: var(--ink);
+  font-weight: 550;
+}
+
+/* The result is the stronger part of the line. */
+.message .tasks {
+  color: var(--soft);
+  font-weight: 400;
+}
+
+[data-status="error"] .message,
+.session-status[data-status="error"] .status {
+  color: var(--error-text);
+}
+
+.lead[data-status="exited"] .name {
+  color: var(--soft);
+}
+
+.lead[data-status="exited"] .avatar,
+.bar:has(.session-status[data-status="exited"]) .avatar {
+  background: var(--lifted);
+  color: var(--soft);
+}
+
+.avatar {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  grid-row: span 2;
+  width: var(--avatar);
+  height: var(--avatar);
+  border-radius: var(--r2);
+  /* Matt, so that a status is brighter than each avatar. */
+  background: light-dark(oklch(0.9 0.05 var(--hue)), oklch(0.37 0.055 var(--hue)));
+  color: light-dark(oklch(0.4 0.09 var(--hue)), oklch(0.87 0.06 var(--hue)));
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+/*
+ * Nothing is cut off, and the color fills the rest at the left. The color is a part of the image, so both share the
+ * corners and the filter below. It ends 1 px under the picture: behind all of it, it would show at the right corners.
+ * Without a color in the config, this background is invalid, and the one of the letters shows.
+ */
+.avatar img.tall {
+  background: linear-gradient(var(--beside), var(--beside)) left / calc(var(--free) + 1px) 100% no-repeat;
+  object-fit: contain;
+  object-position: right;
+}
+
+/* Only the picture and its color. A filter on the avatar would also change the dot. */
+.lead[data-status="exited"] .avatar img,
+.bar:has(.session-status[data-status="exited"]) .avatar img {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+/* The large picture of a lead under the mouse. The script sets the place and the size. The line is outside of both. */
+.preview {
+  position: fixed;
+  z-index: 2;
+  border-radius: var(--r3);
+  outline: 1px solid var(--line);
+  background: var(--float);
+  pointer-events: none;
+  animation: appear 0.1s ease-out;
+}
+
+.preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The status. On an avatar it has an edge in the color of the row. */
+.dot {
+  position: relative;
+  flex: none;
+  justify-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--soft);
+}
+
+.avatar .dot {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  box-sizing: content-box;
+  border: 2px solid var(--under);
+}
+
+/* A picture can be as bright as the ring of a session that works. The center of the dot stays the same. */
+.avatar img ~ .dot {
+  right: -5px;
+  bottom: -5px;
+  border-width: 3px;
+}
+
+[data-status="unread"] .dot {
+  background: var(--good);
+}
+
+[data-status="needs-user"] .dot {
+  background: var(--signal-mark);
+}
+
+[data-status="error"] .dot {
+  background: var(--error);
+}
+
+[data-status="exited"] .dot,
+[data-status="queued"] .dot {
+  background: var(--under);
+  box-shadow: inset 0 0 0 var(--stroke) var(--soft);
+}
+
+/* Claude works: an open ring that turns. A result that is not read has the same green, so the hole and the gap must be clear.
+ * With 1.5 px, the green is too pale on a screen with factor 1. */
+:is([data-status="working"], [data-status="starting"]) .dot {
+  background: var(--under);
+}
+
+:is([data-status="working"], [data-status="starting"]) .dot::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--good);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: turn 1.2s linear infinite;
+}
+
+/* The turn is over, but a background task still runs: a closed ring that stands still. A result that is not read fills its center. */
+[data-tasks] .dot {
+  background: var(--under);
+}
+
+[data-tasks] .dot::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--good);
+  border-radius: 50%;
+}
+
+[data-tasks][data-status="unread"] .dot::after {
+  inset: -2px;
+  background: radial-gradient(circle, var(--good) 2.5px, transparent 3px);
+  box-shadow: 0 0 0 2px var(--under);
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leads.dragging > :is(.lead, .worker) {
+    transition: none;
+  }
+
+  .preview,
+  .dot::after {
+    animation: none !important;
+  }
+
+  /* Without the motion, a gap of a quarter is too close to the closed ring of a background task. */
+  :is([data-status="working"], [data-status="starting"]) .dot::after {
+    border-right-color: transparent;
+  }
+}
+
+.sidebar footer {
+  display: grid;
+  gap: var(--s2);
+  padding-top: var(--s2);
+}
+
+.sidebar footer:empty {
+  display: none;
+}
+
+.sidebar footer a {
+  padding: var(--row) var(--s2);
+  border-radius: var(--r2);
+  color: var(--soft);
+  text-decoration: none;
+}
+
+.sidebar footer a:hover {
+  background: var(--lifted);
+  color: var(--ink);
+}
+
+.sidebar footer p {
+  padding: 0 var(--s2);
+  color: var(--error-text);
+}
+
+/* The account and the limits of Claude. Each number is one row, and all rows share the columns. */
+.usage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 2px var(--s2);
+  margin: var(--s2) var(--s2) 0;
+  padding-top: var(--s2);
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.usage:empty {
+  display: none;
+}
+
+/* It keeps the place of the bar until the page knows the account. */
+.usage.unknown {
+  visibility: hidden;
+}
+
+.usage .account {
+  display: flex;
+  grid-column: 1 / -1;
+}
+
+.usage .email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.usage .plan {
+  flex: none;
+  white-space: pre;
+}
+
+.usage .limit {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+}
+
+.usage .meter {
+  width: auto;
+}
+
+/*
+ * Wide enough for "1w", "100%" and "resets 17:30" in bold, so that the bars keep their length when a number comes, goes or
+ * gets near its limit. Not in "ch", because that unit grows with the weight.
+ */
+.usage .label {
+  min-width: 1.6em;
+}
+
+.usage .number {
+  min-width: 2.9em;
+  text-align: right;
+}
+
+.usage .resets {
+  min-width: 6.2em;
+}
+
+/* The right column: a lead, a worker, the mail or the proposals. */
+
+main {
+  grid-row: 2;
+  min-width: 0;
+  margin: var(--s2) var(--s2) var(--s2) 0;
+  border-radius: var(--r3);
+  background: var(--page);
+  overflow: clip;
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: var(--s5);
+  color: var(--soft);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 56px;
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--line);
+}
+
+.bar .avatar .dot {
+  display: none;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+}
+
+.bar h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The id goes below the name if there is no place for both. */
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s2);
+}
+
+.names h1 {
+  flex: 1 1 16rem;
+  max-width: max-content;
+}
+
+.names .id {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page > .bar > h1 {
+  flex: 1;
+}
+
+.bar h1 a {
+  color: var(--soft);
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.bar h1 a:hover {
+  color: var(--ink);
+}
+
+/* Not at the link, because the page can cut a long display name of the lead there. */
+.bar h1 a + span::before {
+  color: var(--soft);
+  font-weight: 400;
+  content: " / ";
+}
+
+/* It leaves a place for the name of the worker. */
+.bar h1 .display-name {
+  display: inline-block;
+  /* Not in percent: the width of the heading comes from its content, and then a short name is cut too. */
+  max-width: clamp(8em, 18vw, 16em);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.bar nav {
+  display: flex;
+  gap: var(--s1);
+}
+
+.bar nav a {
+  padding: var(--row) var(--s3);
+  border-radius: var(--r2);
+  color: var(--soft);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.bar nav a:hover {
+  color: var(--ink);
+}
+
+.bar nav a[aria-current] {
+  background: var(--lifted);
+  color: var(--ink);
+}
+
+/* The switch for the minimap. It has the look of those in the left column. */
+.bar .minimap-switch {
+  width: var(--control);
+  margin-right: calc(-1 * var(--s2));
+  padding: 0;
+  color: var(--soft);
+}
+
+.bar .minimap-switch:is(:hover, [aria-pressed="true"]) {
+  color: var(--ink);
+}
+
+.menu {
+  position: relative;
+}
+
+.menu summary {
+  display: grid;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  border-radius: var(--r2);
+  color: var(--ink);
+  list-style: none;
+  cursor: pointer;
+}
+
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu summary:hover,
+.menu[open] summary {
+  background: var(--lifted);
+}
+
+.menu div {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + var(--s1));
+  right: 0;
+  display: grid;
+  min-width: 176px;
+  padding: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--r2) + var(--s1));
+  background: var(--float);
+}
+
+.menu div > * {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  min-height: var(--control);
+  padding: var(--s1) var(--s3);
+  border-radius: var(--r2);
+  background: none;
+  color: var(--text);
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.menu div > :hover:not(:disabled) {
+  background: var(--lifted);
+  color: var(--ink);
+}
+
+.back {
+  display: none;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  margin-left: calc(-1 * var(--s2));
+  color: var(--ink);
+}
+
+/* The status and the use of the context window. The status gets shorter first. */
+.facts {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+.context {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--soft);
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* How much is used: of the context window, or of a limit of Claude. Only the fill has a color, and its text stays quiet. */
+.meter {
+  width: 56px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--active);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+}
+
+.meter.low span {
+  background: var(--good);
+}
+
+.meter.high span {
+  background: var(--signal-mark);
+}
+
+.meter.full span {
+  background: var(--error);
+}
+
+/* From 90% on. */
+:is(.context, .limit).strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.session-status {
+  display: flex;
+  align-items: baseline;
+  gap: 0 var(--s2);
+  min-width: 0;
+  color: var(--soft);
+  font-size: var(--small);
+  white-space: nowrap;
+}
+
+.session-status code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s2) var(--s4);
+  background: var(--raised);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s5);
+}
+
+.hint {
+  color: var(--soft);
+}
+
+.items {
+  display: grid;
+  gap: var(--s3);
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+.items article {
+  padding: var(--s4);
+  border-radius: var(--r3);
+  background: var(--raised);
+}
+
+.items header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s3);
+  margin-bottom: var(--s2);
+}
+
+.items strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.items .buttons {
+  margin-top: var(--s3);
+}
+
+/* The question of a session. In a low window, first its command or its text and then its answers get lower and scroll. */
+
+.answer-area:has(.question),
+.questions:has(.question),
+.scroller {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s4);
+  border: 1px solid var(--signal-mark);
+  border-radius: var(--r3);
+  background: var(--raised);
+}
+
+.question > * {
+  flex: none;
+}
+
+.scroller {
+  position: relative;
+}
+
+.question > .scroller > pre {
+  /* Four lines on a phone in landscape: the type, the reason, an empty line and the command. */
+  max-height: clamp(3.75rem, 40dvh - 4.5rem, 16rem);
+  overflow: auto;
+}
+
+/* The command, the change or the plan has the strongest text, and the text around it is quiet. The user must see first what "Yes" allows. */
+.question > .scroller > .approved {
+  /* The text around it needs about five lines. At least three lines stay: the path, an empty line and the first change. */
+  max-height: clamp(5rem, 40dvh - 9rem, 11rem);
+  /* The surface is wider than the text, so all lines of the question start in one column. */
+  margin-inline: calc(-1 * var(--s2));
+  padding: var(--s2);
+  border-radius: var(--r2);
+  background: var(--page);
+  color: var(--ink);
+}
+
+/* A plan has many lines, and the user reads all of them. So it gets the place of the chat. */
+.question > .scroller > .plan {
+  max-height: clamp(8rem, 100dvh - 31rem, 40rem);
+  padding: var(--s3) var(--s4);
+  overflow: auto;
+}
+
+.around {
+  color: var(--soft);
+  font-size: var(--small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.around:has(+ .scroller) {
+  margin-bottom: calc(-1 * var(--s2));
+}
+
+.question > .scroller:has(.options) {
+  flex: 0 1 auto;
+  min-height: 4.5rem;
+}
+
+.options {
+  display: grid;
+  gap: var(--s2);
+  /* An answer keeps its height, and the list scrolls. */
+  grid-auto-rows: max-content;
+  overflow-y: auto;
+}
+
+/* The place below a part that scrolls is free: a gap or a padding of at least 12 px. So this covers no text and no answer. */
+.below,
+.below:hover:not(:disabled) {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  gap: var(--s1);
+  height: var(--s4);
+  min-height: 0;
+  padding: 0;
+  background: none;
+  font-size: var(--small);
+  line-height: 1;
+}
+
+.below .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.options button {
+  display: block;
+  min-height: 40px;
+  padding-block: var(--s2);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* The field for an own answer, in the place of the answers. */
+.question > .composer {
+  background: var(--field);
+}
+
+.question > .composer .failed {
+  padding: var(--s1) var(--s4);
+  color: var(--error-text);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+
+.options small {
+  color: inherit;
+  margin-left: var(--s1);
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+/* The chat. */
+
+.tab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.earlier {
+  display: block;
+  margin: 0 auto var(--s5);
+}
+
+.chat,
+.first,
+.answer-area:not(.review) > * {
+  width: 100%;
+  max-width: var(--chat);
+  margin-inline: auto;
+}
+
+/* The user asked for the wider chat only on a desktop. A phone and a tablet keep the width from before. */
+@media (hover: none) {
+  :root {
+    --chat: 44rem;
+  }
+}
+
+.chat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+  font-size: var(--large);
+  line-height: 1.65;
+}
+
+/* The hint in the empty chat of the lead that sets up all others. */
+.first {
+  display: grid;
+  gap: var(--s3);
+  color: var(--soft);
+  font-size: var(--large);
+}
+
+.first p {
+  max-width: 44rem;
+}
+
+.chat:not(:empty) + .first {
+  margin-top: var(--s4);
+}
+
+.first div {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--s2);
+}
+
+.first button {
+  text-align: left;
+}
+
+/* News from orc or from the lead. */
+.prompt {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r3);
+  background: var(--raised);
+}
+
+.prompt strong {
+  color: var(--soft);
+  font-size: var(--small);
+  font-weight: 500;
+}
+
+.prompt p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.prompt .files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s2);
+}
+
+.prompt p + .files {
+  margin-top: var(--s3);
+}
+
+/* The size is fixed, so an image that loads later does not move the chat. */
+.prompt img {
+  display: block;
+  width: 8.5rem;
+  max-width: 100%;
+  height: 8.5rem;
+  border-radius: var(--r2);
+  object-fit: cover;
+}
+
+.prompt a:only-child img {
+  width: 17rem;
+  height: 11rem;
+}
+
+.prompt .files > :not(:has(img)) {
+  padding: var(--s2) var(--s4);
+  border-radius: var(--r2);
+  background: var(--page);
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* What the user wrote. */
+.prompt[data-from="user"] {
+  justify-self: end;
+  max-width: 85%;
+  margin-block: var(--s2);
+  /* The bar is a part of the background, so it shares the corners. The text keeps its distance to it. */
+  --bar: 8px;
+  padding-left: calc(var(--bar) + var(--s4));
+  background: linear-gradient(var(--own), var(--own)) left / var(--bar) 100% no-repeat var(--lifted);
+  color: var(--ink);
+}
+
+.prompt[data-from="user"] strong {
+  display: none;
+}
+
+/* A prompt that is not in the transcript yet. Its box has the same size as the row that takes its place, so nothing jumps. */
+.prompt.sent {
+  position: relative;
+  color: var(--soft);
+}
+
+/* Next to the box, where a prompt of the user always leaves at least 15% of the width. */
+.prompt.sent small {
+  position: absolute;
+  right: calc(100% + var(--s2));
+  bottom: var(--s3);
+  white-space: nowrap;
+}
+
+/* The long note has no place there on a phone. */
+.prompt.sent.late small {
+  position: static;
+  display: block;
+  white-space: normal;
+}
+
+.event {
+  color: var(--soft);
+  font-size: var(--small);
+}
+
+.failed,
+.tool.failed i {
+  color: var(--error-text);
+}
+
+/*
+ * The strip at the right side of the chat, see minimap.ts. It needs a mouse, and next to it a line of the chat keeps at
+ * least the width that it has in two columns at 1240 px. Its place is always free, also if the chat is too short for a
+ * strip, so the text never jumps. A wide window has this place anyway, and there the text stays where it is.
+ * The page shows the switch for the strip only where ".minimap" shows, so this rule is only here.
+ */
+.talk {
+  container-type: inline-size;
+}
+
+.minimap {
+  position: sticky;
+  /* Below the padding of the part that scrolls. The strip and the tooltip begin above it, at the edge. */
+  top: 0;
+  z-index: 1;
+  display: none;
+  height: 0;
+  user-select: none;
+}
+
+@media (hover: hover) and (min-width: 761px) {
+  @container (min-width: 576px) {
+    .minimap {
+      display: block;
+    }
+
+    .minimap:not(.off) + .earlier + .chat,
+    .minimap:not(.off) ~ .first {
+      width: auto;
+      margin-inline: max(0px, (100% - var(--chat)) / 2) calc(var(--strip) + var(--s3) - var(--s5));
+    }
+  }
+}
+
+.minimap.off > * {
+  display: none;
+}
+
+.strip {
+  position: absolute;
+  top: calc(-1 * var(--s5));
+  right: calc(-1 * var(--s5));
+  width: var(--strip);
+}
+
+.strip.idle {
+  visibility: hidden;
+}
+
+.strip canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+.strip .text {
+  color: light-dark(#8f8f97, #85858c);
+}
+
+.strip .step {
+  color: light-dark(#c3c3c9, #505056);
+}
+
+.strip .block {
+  color: var(--active);
+}
+
+.strip .own {
+  color: var(--own);
+}
+
+/* The part of the chat that is on the screen. */
+.strip > div {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  border: 1px solid light-dark(rgb(0 0 0 / 55%), rgb(255 255 255 / 60%));
+  border-radius: var(--r1);
+  background: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 14%));
+}
+
+.strip:hover > div {
+  background: light-dark(rgb(0 0 0 / 15%), rgb(255 255 255 / 19%));
+}
+
+.strip.grabbed > div {
+  background: light-dark(rgb(0 0 0 / 20%), rgb(255 255 255 / 25%));
+}
+
+/* The message of the user above the mouse. */
+.tip {
+  position: absolute;
+  top: calc(-1 * var(--s5));
+  right: calc(var(--strip) + var(--s2) - var(--s5));
+  display: flex;
+  gap: var(--s3);
+  max-width: min(32rem, 100% - var(--strip));
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--float);
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tip small {
+  flex: none;
+  color: var(--soft);
+}
+
+/* The steps of one turn belong together. */
+.tool + .tool {
+  margin-top: calc(-1 * var(--s3));
+}
+
+.tool summary {
+  display: flex;
+  gap: var(--s2);
+  align-items: baseline;
+  min-width: 0;
+  padding-block: 2px;
+  color: var(--soft);
+  font-size: var(--small);
+  cursor: pointer;
+}
+
+.tool summary:hover {
+  color: var(--ink);
+}
+
+.tool summary b {
+  font-weight: 500;
+}
+
+.tool.waits i {
+  flex: none;
+  color: var(--signal-text);
+  font-weight: 550;
+}
+
+.tool summary code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool summary i {
+  margin-left: auto;
+  font-style: normal;
+}
+
+.tool pre,
+.event pre {
+  max-height: 24rem;
+  margin: var(--s2) 0;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r2);
+  background: var(--raised);
+  line-height: 1.5;
+  overflow: auto;
+}
+
+.markdown {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+  overflow-wrap: anywhere;
+}
+
+.markdown .heading,
+.markdown strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* More space above than below, so a heading belongs to its text. */
+.markdown > .heading:not(:first-child) {
+  margin-top: var(--s3);
+}
+
+.markdown ul,
+.markdown ol,
+.markdown blockquote {
+  margin: 0;
+  padding-left: var(--s5);
+}
+
+.markdown li + li,
+.markdown li > :is(ul, ol, p, pre) {
+  margin-top: var(--s1);
+}
+
+.markdown li::marker {
+  color: var(--soft);
+}
+
+.markdown blockquote {
+  padding-left: calc(var(--s4) - 2px);
+  border-left: 2px solid var(--active);
+}
+
+.markdown hr {
+  width: 100%;
+  margin: var(--s2) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.markdown pre {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r2);
+  background: var(--raised);
+  line-height: 1.55;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.markdown :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: var(--r1);
+  background: var(--raised);
+}
+
+/*
+ * A picture in an answer, with its text below. Its place comes from its size in pixels, so nothing moves when it loads:
+ * never larger than the picture, wider than the text or higher than half of the window. "svh" does not change while a phone scrolls.
+ */
+.picture {
+  --shown: min(var(--width) * 1px, 50svh * var(--width) / var(--height));
+  --most: 100%;
+  display: inline-block;
+  min-width: min(var(--shown), var(--most));
+  /* The text below a small icon can be a little wider than the icon. */
+  max-width: min(max(var(--shown), 10rem), var(--most));
+  margin: 0 var(--s3) var(--s3) 0;
+  vertical-align: top;
+}
+
+/* Several pictures in one paragraph: two screenshots of a desktop page fit next to each other. */
+@media (min-width: 761px) {
+  p:has(.picture ~ .picture) .picture {
+    --most: calc(50% - var(--s4));
+  }
+}
+
+.picture a {
+  display: block;
+  width: min(var(--shown), 100%);
+  /* Otherwise the width of the place would change when the picture is there. */
+  contain: inline-size;
+}
+
+.picture img {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--width) / var(--height);
+  border-radius: var(--r1);
+  background: var(--raised);
+  /* A screenshot of this page has the same color as the page. */
+  outline: 1px solid var(--active);
+  object-fit: contain;
+}
+
+.picture small {
+  display: block;
+  margin-top: var(--s2);
+  color: var(--soft);
+  font-size: var(--small);
+}
+
+/* Pictures in lines of their own also stand next to each other, if there is place. */
+.picture + br:has(+ .picture) {
+  display: none;
+}
+
+.markdown .missing {
+  color: var(--soft);
+}
+
+.table {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  font-size: 1rem;
+  /* A word stays whole. A table that is too wide scrolls. */
+  overflow-wrap: break-word;
+}
+
+th,
+td {
+  padding: var(--s2) var(--s5) var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  color: var(--soft);
+  font-weight: 500;
+}
+
+/* Chinese text can break after each letter, see `widthOf` in `markdown.ts`. */
+.short {
+  white-space: nowrap;
+}
+
+td.long {
+  min-width: calc(6em + var(--s5));
+}
+
+tr:last-child td {
+  border: 0;
+}
+
+/* Below a table there is a place for "More columns". */
+.markdown :is(li, blockquote) > .scroller {
+  margin-bottom: var(--s4);
+}
+
+.answer-area {
+  padding: var(--s2) var(--s5) calc(var(--s4) + env(safe-area-inset-bottom));
+}
+
+/*
+ * The word while Claude works. The line is always there, also without a word, and it takes its place from the distance
+ * between the chat and the text field. So nothing moves when a word comes or goes.
+ */
+.turn-word {
+  height: 20px;
+  margin-bottom: var(--s1);
+  /* As far from the right edge of the field as its text is from the left one. The dots stay in one place: a new word moves only its start. */
+  padding-right: calc(var(--s4) + 1px);
+  color: var(--soft);
+  font-size: var(--small);
+  line-height: 20px;
+  text-align: right;
+}
+
+/*
+ * The button is always in its place at the right end, and without a turn nobody sees it. So the dots do not move when it
+ * comes and goes.
+ */
+.turn-word button {
+  position: relative;
+  min-height: 20px;
+  margin-left: var(--s2);
+  padding: 0 var(--s2);
+  border-radius: var(--r1);
+  color: var(--soft);
+  font-size: var(--small);
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.turn-word button:hover {
+  color: var(--ink);
+}
+
+.turn-word button:disabled {
+  visibility: hidden;
+}
+
+.answer-area:has(> .turn-word:not([hidden])) {
+  padding-top: 0;
+}
+
+.scroll:has(+ .answer-area > .turn-word:not([hidden])) {
+  padding-bottom: var(--s2);
+}
+
+.turn-word i {
+  font-style: normal;
+  animation: fade 1.8s ease-in-out infinite;
+}
+
+.turn-word i:nth-of-type(2) {
+  animation-delay: 0.3s;
+}
+
+.turn-word i:nth-of-type(3) {
+  animation-delay: 0.6s;
+}
+
+@keyframes fade {
+  0%,
+  70%,
+  100% {
+    opacity: 0.25;
+  }
+
+  35% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-word i {
+    animation: none;
+  }
+}
+
+.gone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  min-height: 64px;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r3);
+  background: var(--raised);
+}
+
+.gone:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.composer {
+  display: block;
+  /* Shows only with the focus. */
+  border: 1px solid transparent;
+  border-radius: var(--r3);
+  background: var(--raised);
+}
+
+.composer:focus-within {
+  border-color: var(--soft);
+}
+
+.composer.drop {
+  border-color: var(--ink);
+  border-style: dashed;
+}
+
+/* The files of the next prompt. */
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  max-height: 30dvh;
+  margin: 0;
+  padding: var(--s3) var(--s3) 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.attachments:empty {
+  display: none;
+}
+
+.attachments li {
+  display: flex;
+  align-items: center;
+  max-width: min(15rem, 100%);
+  height: 48px;
+  border-radius: var(--r2);
+  background: var(--lifted);
+  overflow: hidden;
+}
+
+.attachments canvas {
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+
+.attachments span {
+  padding-left: var(--s3);
+  overflow: hidden;
+  font-size: var(--small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachments button,
+.attachments button:hover:not(:disabled) {
+  flex: none;
+  align-self: stretch;
+  min-width: 36px;
+  padding: 0;
+  background: none;
+  color: var(--soft);
+}
+
+.attachments button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.composer textarea {
+  display: block;
+  field-sizing: content;
+  min-height: 56px;
+  max-height: 40dvh;
+  padding: var(--s3) var(--s4) var(--s1);
+  outline: 0;
+  background: none;
+  resize: none;
+}
+
+.composer div {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) var(--s2) var(--s2);
+}
+
+.composer .attach {
+  background: none;
+  color: var(--soft);
+}
+
+.composer .attach:hover:not(:disabled) {
+  background-color: var(--lifted);
+  color: var(--ink);
+}
+
+/* The button gets bright when there is something to send. */
+.composer:not(:has(.attachments li)):has(textarea:placeholder-shown) .primary {
+  background-color: var(--lifted);
+  color: var(--soft);
+}
+
+.composer small {
+  flex: 1;
+}
+
+/* The terminal. It is dark in both themes, because Claude Code draws for a dark terminal. */
+
+.terminal {
+  color-scheme: dark;
+  background: var(--page);
+  color: var(--ink);
+  /* The page gives its own color to all parts, and that one is for its theme. */
+  scrollbar-color: var(--active) transparent;
+}
+
+.terminal .message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  padding: var(--s2) var(--s4);
+  background: var(--raised);
+}
+
+.terminal .message:not(:has(p:not(:empty))) {
+  display: none;
+}
+
+.screen {
+  flex: 1;
+  min-height: 0;
+  /* The scrollbar of xterm.js has a high "z-index". It must stay below what floats over the page. */
+  isolation: isolate;
+  margin: var(--s3) var(--s2) var(--s2) var(--s4);
+  /* A finger scrolls the terminal, not the page. */
+  touch-action: pinch-zoom;
+}
+
+.keys {
+  display: none;
+  gap: var(--s1);
+  padding: var(--s1) var(--s1) calc(var(--s1) + env(safe-area-inset-bottom));
+  overflow-x: auto;
+}
+
+.keys button {
+  flex: 1 0 44px;
+  min-height: 44px;
+  padding: 0 var(--s1);
+}
+
+/* Not all keys fit. A phone shows six and a half, so that the user sees that there are more. */
+@media (max-width: 450px) {
+  .keys button {
+    flex-basis: calc((100% - 6 * var(--s1)) / 6.5);
+  }
+}
+
+@media (hover: none) {
+  .keys {
+    display: flex;
+  }
+}
+
+/* The changes of a worker. */
+
+.diff-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  margin-bottom: var(--s3);
+}
+
+.file {
+  margin-bottom: var(--s5);
+}
+
+.file summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s2);
+  position: sticky;
+  top: calc(-1 * var(--s5));
+  padding: var(--s2) 0;
+  background: var(--page);
+  cursor: pointer;
+}
+
+.file summary code {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.file small {
+  color: var(--soft);
+}
+
+.file .counts {
+  margin-left: auto;
+}
+
+.file > .hint {
+  padding: var(--s2) 0;
+}
+
+.hunk .heading {
+  min-height: var(--s2);
+  padding: var(--s1) var(--s2) var(--s1) calc(3rem + var(--s2));
+  overflow: hidden;
+  color: var(--soft);
+  font: 0.86rem/1.5 var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: var(--s2);
+  font: 0.86rem/1.6 var(--mono);
+  cursor: pointer;
+}
+
+.line button {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  color: var(--soft);
+  align-self: start;
+  font: inherit;
+  text-align: right;
+}
+
+.line code {
+  font: inherit;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.line.added {
+  background: var(--added);
+}
+
+.line.removed {
+  background: var(--removed);
+}
+
+@media (hover: hover) {
+  .line:hover button {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+}
+
+.note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s2);
+  align-items: start;
+  padding: var(--s2);
+  background: var(--raised);
+}
+
+.note textarea {
+  field-sizing: content;
+  min-height: 48px;
+}
+
+.review {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+
+.review button {
+  flex: none;
+  min-height: 44px;
+}
+
+/* The draft of the config next to the chat of its lead. */
+
+.columns {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.columns > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The line between the columns. The user drags it, see columns.ts. */
+.divider {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 1px;
+  background: var(--line);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.divider:focus-visible {
+  outline: 0;
+}
+
+/* The part that the mouse can hold. It is only at the right side, because at the left side is the scrollbar of the chat. */
+.divider::before {
+  position: absolute;
+  inset: 0 -9px 0 0;
+  content: "";
+}
+
+.divider:is(:hover, :focus-visible, .grabbed) {
+  background: var(--soft);
+  /* Together with the line, 3 px. */
+  box-shadow: 1px 0 var(--soft), 2px 0 var(--soft);
+}
+
+/* Six dots show that the line can move. They end before the edge of a note and the text of the draft. */
+.divider::after {
+  position: absolute;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+  width: 9px;
+  height: 40px;
+  margin-block: auto;
+  /* Two times three dots of 2 px, each in a field of 4x6 px. The first pixel is the line. */
+  padding: 11px 0 11px 1px;
+  border-radius: 0 var(--r1) var(--r1) 0;
+  background: radial-gradient(circle, currentcolor 1px, transparent 1.25px) 0 0 / 4px 6px content-box, var(--active);
+  color: var(--soft);
+  content: "";
+}
+
+.divider:is(:hover, :focus-visible, .grabbed)::after {
+  background-color: var(--soft);
+  color: var(--page);
+}
+
+/* A finger needs more, and there the scrollbar takes no place. */
+@media (hover: none) {
+  .divider::before {
+    inset-inline: -12px;
+  }
+
+  .divider::after {
+    width: 12px;
+    height: 56px;
+    padding: 19px 2px;
+  }
+}
+
+.draft {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The list of the files stays above the diff. With many files or problems it scrolls, so that the diff keeps its place. */
+.draft > .scroller {
+  flex: none;
+  max-height: 50%;
+}
+
+/* The place for "More". */
+.draft > .scroller:has(> .below:not([hidden])) {
+  margin-bottom: var(--s4);
+}
+
+.draft .head {
+  display: grid;
+  align-content: start;
+  gap: var(--s4);
+  padding: var(--s4);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.draft > .scroller:has(~ .scroll[hidden]) {
+  flex: 0 1 auto;
+  max-height: none;
+}
+
+/* An empty part would add its distance. */
+.draft :is(.about, .changed-files):empty {
+  display: none;
+}
+
+.draft h2 {
+  margin-bottom: var(--s2);
+  font-size: 1rem;
+}
+
+.draft .about,
+.steps {
+  display: grid;
+  gap: var(--s2);
+}
+
+.draft .message {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* The user approves each line of a diff in the chat. On a phone, a line of a persona would be nine screens wide. */
+.columns .markdown pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* What the last action said. */
+.said {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r2);
+  background: var(--raised);
+}
+
+.problems {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r2);
+  background: var(--removed);
+  color: var(--error-text);
+}
+
+.problems ul {
+  margin: var(--s1) 0 var(--s2);
+  padding-left: var(--s4);
+}
+
+.steps > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1) var(--s4);
+}
+
+.steps a {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.steps pre {
+  flex: 1 1 100%;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r2);
+  background: var(--raised);
+}
+
+.changed-files {
+  display: grid;
+  gap: 2px;
+  margin-inline: calc(-1 * var(--s2));
+}
+
+.changed-files button {
+  justify-content: space-between;
+  gap: var(--s3);
+  padding-inline: var(--s2);
+  background: none;
+  text-align: left;
+}
+
+.changed-files button:hover:not(:disabled) {
+  background: var(--lifted);
+}
+
+.changed-files button[aria-pressed="true"] {
+  background: var(--active);
+}
+
+.changed-files small {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.file-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s1) var(--s4);
+  border-block: 1px solid var(--line);
+}
+
+.file-bar code {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.switch {
+  display: flex;
+  flex: none;
+  gap: var(--s1);
+}
+
+.switch button {
+  background: none;
+  color: var(--soft);
+}
+
+.switch button[aria-pressed="true"] {
+  background: var(--lifted);
+  color: var(--ink);
+}
+
+.draft .scroll {
+  padding: var(--s2) 0;
+}
+
+.draft .line {
+  padding-right: var(--s4);
+}
+
+.draft .diff > :is(.hint, section) {
+  padding: var(--s2) var(--s4);
+}
+
+.draft .review {
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+  padding-inline: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+/* The reason stands in a line of its own. */
+.draft .review .hint:first-child {
+  flex: 1 1 100%;
+}
+
+.draft .review button {
+  min-height: var(--control);
+}
+
+.draft .review .buttons {
+  margin-left: auto;
+}
+
+/* Without notes there is nothing to send, and with notes the review is the action that the page expects. */
+.draft [data-notes="0"] {
+  display: none;
+}
+
+.draft .primary:not(:disabled) ~ .approve {
+  background: var(--lifted);
+  color: var(--ink);
+}
+
+.draft .primary:not(:disabled) ~ .approve:hover:not(:disabled) {
+  background: var(--active);
+}
+
+/* A character that shows nothing, as a text. */
+mark {
+  border-radius: var(--r1);
+  background: var(--error-text);
+  color: var(--page);
+}
+
+/* The same in one line above the text field, if there is no place for the column. */
+.todo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin-block: var(--s2) var(--s1);
+  padding: var(--s1) var(--s1) var(--s1) var(--s4);
+  border-radius: var(--r3);
+  background: var(--raised);
+  overflow-wrap: anywhere;
+}
+
+.todo button {
+  flex: none;
+  border-radius: calc(var(--r3) - var(--s1));
+}
+
+.answer-area:has(.question) > .todo {
+  display: none;
+}
+
+.sizes {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sizes li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s4);
+  overflow-wrap: anywhere;
+}
+
+.sizes small {
+  flex: none;
+}
+
+/* Below this width, a line of the diff and a line of the chat get too short. */
+@media (max-width: 1239px) {
+  .divider,
+  .draft {
+    display: none;
+  }
+}
+
+@media (min-width: 1240px) {
+  /* The page sets the width of the chat, and the draft gets the rest. */
+  .columns > .talk {
+    flex-grow: 0;
+    flex-shrink: 0;
+  }
+
+  .todo {
+    display: none;
+  }
+
+  /* Half of this column is less than half of a phone, so two screenshots of a desktop page stand below each other here. */
+  .columns p:has(.picture ~ .picture) .picture {
+    --most: 100%;
+  }
+}
+
+/* Forms and notices. */
+
+dialog {
+  width: min(34rem, 100vw - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  padding: var(--s5);
+  border: 0;
+  border-radius: var(--r3);
+  background: var(--float);
+  color: var(--text);
+}
+
+/* An error of orc can have a long path and more than one line. */
+dialog p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+dialog::backdrop {
+  background: var(--backdrop);
+}
+
+/* A picture of the chat over the whole window. Its controls are light on dark in both themes. */
+.image-popup {
+  color-scheme: dark;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: 0;
+  border-radius: 0;
+  background: var(--stage);
+  touch-action: manipulation;
+}
+
+.image-popup[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.image-popup::backdrop {
+  background: none;
+}
+
+.image-popup header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s1) var(--s1) 0 var(--s3);
+  font-size: var(--small);
+}
+
+.image-popup header a {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+}
+
+.image-popup header button {
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  padding: 0;
+}
+
+.image-popup > p {
+  max-height: 20%;
+  padding: 0 var(--s3) var(--s3);
+  overflow: auto;
+  text-align: center;
+}
+
+.image-popup .stage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: var(--s2) var(--s3) var(--s3);
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* The picture gets its largest size from this part. */
+  container-type: size;
+}
+
+/* With "auto", the start of a picture that is larger than the window stays in reach. "center" would cut it. */
+.image-popup .stage > * {
+  flex: none;
+  margin: auto;
+}
+
+.image-popup .zoom {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.image-popup .zoom:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.image-popup .zoom img {
+  display: block;
+  max-width: 100cqw;
+  max-height: 100cqh;
+  outline: 1px solid var(--edge);
+}
+
+.image-popup.full .zoom {
+  cursor: zoom-out;
+}
+
+.image-popup.full .zoom img {
+  max-width: none;
+  max-height: none;
+}
+
+form {
+  display: grid;
+  gap: var(--s4);
+}
+
+label {
+  display: grid;
+  gap: var(--s2);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+label > * {
+  font-weight: 400;
+}
+
+.conflict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+}
+
+.notices {
+  position: fixed;
+  z-index: 2;
+  right: var(--s5);
+  bottom: var(--s5);
+  display: grid;
+  gap: var(--s2);
+  width: min(28rem, 100vw - 1.5rem);
+}
+
+.notice {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s3) var(--s2) var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--float);
+  color: var(--ink);
+}
+
+.notice.error {
+  color: var(--error-text);
+}
+
+.notice p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notice button,
+.notice button:hover:not(:disabled) {
+  min-height: 0;
+  padding: var(--s1);
+  background: none;
+  color: var(--soft);
+}
+
+body.login {
+  /* The server gives Hack only to a user who is logged in. */
+  --mono: var(--mono-system);
+  grid-template: 1fr / 1fr;
+  place-items: center;
+  padding: var(--s4);
+}
+
+.login form {
+  width: min(24rem, 100%);
+  padding: var(--s5);
+  border-radius: var(--r3);
+  background: var(--page);
+}
+
+.login h1 {
+  font-size: var(--large);
+  font-weight: 650;
+}
+
+.login label {
+  margin-bottom: calc(-1 * var(--s2));
+}
+
+.login p:not(.failed) {
+  color: var(--soft);
+}
+
+/* Not enough place in the top bar of a lead for a long status and the numbers. The tooltip still has them. */
+@media (max-width: 1100px) {
+  .facts:has(> .context:not([hidden])) .activity,
+  .percent + .tokens {
+    display: none;
+  }
+
+  .session-status .status {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* A tablet in portrait or a phone in landscape: the header and the terminal need the place more than the leads. */
+@media (max-width: 960px) {
+  body {
+    grid-template-columns: 288px minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 761px) and (max-width: 960px) {
+  /* First the bar, then the percentage and then the time go away if there is no place for them next to the status. */
+  .facts,
+  .facts:has(> .context:not([hidden])) .session-status {
+    flex-wrap: wrap;
+    height: 1.5em;
+    overflow: hidden;
+  }
+
+  /* From right to left, so that the bar is the part that goes to the second line. The basis has a place for "100%" in bold. */
+  .context {
+    flex: 1 1 2.9em;
+    flex-flow: row-reverse wrap;
+    justify-content: flex-end;
+    max-width: max-content;
+    height: 1.5em;
+    overflow: hidden;
+  }
+
+  .context .meter {
+    order: 1;
+  }
+}
+
+/* A narrow screen shows the leads or the page, not both. */
+@media (max-width: 760px) {
+  :root {
+    --avatar: 40px;
+    --row: 10px;
+    font-size: 15px;
+  }
+
+  body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body[data-page="home"] main,
+  body:not([data-page="home"]) .sidebar {
+    display: none;
+  }
+
+  main {
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .lead {
+    padding-block: var(--s3);
+  }
+
+  /* A finger needs about 44 px. */
+  .badge::after {
+    inset-block: calc(-1 * var(--s3));
+  }
+
+  .more,
+  .more:hover:not(:disabled) {
+    --reach: 12px;
+  }
+
+  /* iOS zooms into a field with a smaller font. */
+  input,
+  textarea {
+    font-size: 16px;
+  }
+
+  .back {
+    display: grid;
+  }
+
+  .bar {
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s2);
+    padding: var(--s1) var(--s3);
+  }
+
+  /* The tabs get the second line. */
+  .bar nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  /* The status needs its whole line, so the context stands next to the tabs. */
+  .bar:has(.context:not([hidden])) {
+    position: relative;
+  }
+
+  .bar:has(.context:not([hidden])) nav {
+    padding-right: 104px;
+  }
+
+  .context {
+    position: absolute;
+    right: var(--s3);
+    bottom: var(--s1);
+    height: var(--control);
+  }
+
+  button {
+    padding-inline: var(--s4);
+  }
+
+  button.quiet {
+    padding-inline: var(--s2);
+  }
+
+  .bar .avatar {
+    width: 32px;
+    height: 32px;
+  }
+
+  /* The time goes away if there is no place for it next to the status. */
+  .session-status {
+    flex-wrap: wrap;
+    height: 1.5em;
+    overflow: hidden;
+  }
+
+  .bar nav a {
+    flex: 1;
+    text-align: center;
+  }
+
+  .session-status code,
+  .session-status .activity {
+    display: none;
+  }
+
+  .session-status .status {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .scroll {
+    padding: var(--s4);
+  }
+
+  .file summary {
+    top: calc(-1 * var(--s4));
+  }
+
+  .scroll:has(+ .answer-area > .turn-word:not([hidden])) {
+    padding-bottom: 0;
+  }
+
+  .answer-area {
+    padding: var(--s2) var(--s3) calc(var(--s3) + env(safe-area-inset-bottom));
+  }
+
+  .notices {
+    top: var(--s3);
+    right: var(--s3);
+    bottom: auto;
+  }
+}
+
+/* A finger needs about 44 px. The distances around the buttons get smaller, so that the chat and the terminal keep their height. */
+@media (max-width: 760px), (hover: none) {
+  :root {
+    --control: 44px;
+  }
+
+  /* The larger place is above the button, because the text field is below it. */
+  .turn-word button::after {
+    content: "";
+    position: absolute;
+    inset: -20px calc(-1 * var(--s2)) -4px;
+  }
+
+  .bar {
+    padding-block: var(--s1);
+  }
+
+  /* A finger gets no tooltip, so a long name has more lines. */
+  .bar .names h1 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .bar nav a {
+    display: grid;
+    place-content: center;
+    min-height: var(--control);
+    padding-block: 0;
+  }
+
+  /* The button is as high as the bar, but its surface is not. */
+  .control {
+    padding-block: 0;
+  }
+
+  .control p {
+    line-height: 1.3;
+  }
+
+  .control :is(button, .button) {
+    flex: none;
+    border-block: var(--s1) solid transparent;
+    border-radius: calc(var(--r2) + var(--s1));
+    background-clip: padding-box;
+  }
+
+  td.long {
+    min-width: calc(10em + var(--s5));
+  }
+
+  .options button {
+    min-height: var(--control);
+  }
+
+  .composer div {
+    padding: 0 var(--s1) var(--s1);
+  }
+
+  /* The circle stays small, and the area for the finger is larger. "background" in a rule for a state would undo this. */
+  button.round {
+    padding: var(--s1);
+    background-clip: content-box;
+  }
+
+  .attachments button,
+  .attachments button:hover:not(:disabled) {
+    min-width: var(--control);
+  }
+}
+
+/* A low window: the question needs the place of the chat. */
+@media (max-height: 600px) {
+  .tab:has(.question) > .scroll {
+    padding-block: 0;
+  }
+
+  .tab:has(.question) :is(.strip, .tip) {
+    top: 0;
+  }
+}
+
+/* A phone in landscape. */
+@media (max-height: 480px) {
+  .question {
+    gap: var(--s3);
+    padding-block: var(--s3);
+  }
+
+  /* The text and the button "Send" are visible together. */
+  .question > .composer textarea {
+    max-height: 4.5rem;
+  }
+
+  .question:has(> .composer:not([hidden])) > .scroller > .plan {
+    max-height: 5rem;
+  }
+}

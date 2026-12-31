@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Log in to orc</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body class="login">
+    <form method="post" action="/login">
+      <h1>orc</h1>
+      <label for="token">Web token</label>
+      <input id="token" name="token" type="password" autocomplete="current-password" required autofocus aria-describedby="wrong" />
+      <!-- `orc web` writes the text after a wrong token. -->
+      <p id="wrong" class="failed" role="alert" hidden></p>
+      <p>The token is in the file <code>~/.orc/web-token</code> on the host.</p>
+      <button class="primary">Log in</button>
+    </form>
+  </body>
+</html>

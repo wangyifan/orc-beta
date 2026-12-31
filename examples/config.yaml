@@ -1,0 +1,17 @@
+# Limit for workers across all domains. More workers wait in the queue.
+max_workers_total: 4
+
+# New workers start with these. Without a key, the settings of Claude Code apply. The effort is low, medium,
+# high, xhigh or max. A domain file can have the same part, and each key there wins.
+worker:
+  model: opus
+  effort: high
+
+# The web UI (`orc web`). The page works from a phone if `bind` has the address from `tailscale ip -4`.
+web:
+  port: 4680
+  bind: [127.0.0.1]
+  # Sound files of your own (WAV, MP3, M4A, AAC or OGG, at most 1 MB). Without a key, the page has its own sound.
+  # sounds:
+  #   question: ~/.orc/sounds/question.wav    # a session needs an answer, or a lead stopped with an error
+  #   done: ~/.orc/sounds/done.wav            # a lead is done with its turn

@@ -1,0 +1,29 @@
+# The file name and "name" must be the same. A copy of this file with another name is one more domain.
+name: web
+# What the page and Slack show instead of the name, at most 40 characters. Commands still need the name.
+# display_name: My App
+repos:
+  my-app: ~/projects/my-app
+# Files that git ignores and that each worktree needs.
+# copy:
+#   my-app: [.env.local]
+max_workers: 2
+# Shell commands that a worker runs before it commits.
+checks:
+  - npm ci
+  - npm test
+# Claude Code permission rules. These calls run without a prompt.
+permissions:
+  allow:
+    - Bash(npm ci)
+    - Bash(npm test)
+# The picture of the lead on the page. Without it, orc chooses one of its robots. This is the name of a robot such as
+# locksmith or of a flower such as poppy, the path of your own picture (WebP, PNG or JPEG, at most 1 MB), or none for
+# letters.
+# avatar: ~/.orc/avatars/web.webp
+# The color at the left of a picture that is higher than wide, such as 3:4. It needs the quotes.
+# avatar_color: "#b4893b"
+# Slack message when a session needs attention or is done, from a Slack app with a bot token.
+# notify:
+#   slack_channel: C012AB3CD
+#   slack_token_env: MY_BOT_TOKEN

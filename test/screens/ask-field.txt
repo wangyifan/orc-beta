@@ -1,0 +1,14 @@
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [38;5;248mPlanning: /home/dev/.claude/plans/lucky-forging-crystal-of-52374148-818f-47b1-9de4-25c90aa28ebc.md[39m
+
+  [1mAsk [7m Size [0m[39m[49m  Extras   Submit
+
+  Which size?
+   [38;5;153m [38;5;248m1. [39mSmall
+       [38;5;248mSmall size.[39m
+    [38;5;248m2. [39mLarge
+       [38;5;248mLarge size.[39m
+  [38;5;153m❯[39m [38;5;248m3. [39mtyped
+       size
+
+  [38;5;248m↑/↓ to navigate · enter to submit · ctrl+g to edit in Emacs · esc to cancel[39m
