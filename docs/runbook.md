@@ -6,7 +6,7 @@
 
 ## Setup
 
-The steps are in [Install](../README.md#install). A coding agent uses [Setup by an agent](agent-setup.md), which also has a check for each step and says how to remove orc.
+The steps by hand are in [Install details](../README.md#install-details). A coding agent uses [Setup by an agent](agent-setup.md), which also has a check for each step and says how to remove orc.
 
 `orc init` writes the first files into `~/.orc`: the config, the token of the page, and the lead `orc-assistant` (domain `orc-config`), which [sets up all other leads](config.md#changes-with-a-draft) in its chat. It changes no file that is there.
 

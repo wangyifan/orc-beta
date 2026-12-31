@@ -1,6 +1,6 @@
 # Setup by an agent
 
-This page is for a coding agent that sets up orc on the computer of its user. People can use the shorter [Install](../README.md#install).
+This page is for a coding agent that sets up orc on the computer of its user. The shorter steps for people are in [Install details](../README.md#install-details).
 
 You install orc and one lead, `orc-assistant`. The user adds their projects later, in the chat with this lead. So do not ask about a project here.
 
@@ -256,6 +256,7 @@ Tell the user, with the real values:
 - **What is where**: orc in `~/orc`, all data in `~/.orc`, the limit of 4 workers at the same time (`max_workers_total`), and what else you installed or changed (Node, Claude Code, a line in `~/.bashrc`, linger).
 - **What to do now**: open the page, select `orc-assistant`, and answer the question about trust if it is open. Then write to it: "Add a lead for ~/projects/web-app", with the path of their own repo. The lead looks at the repo and proposes the rest. Claude Code can ask before the lead reads the repo. The user approves the result with "Approve" and starts the new lead with "Start". That lead gets the work, and it asks about trust one time too, as the first worker of each repo does.
 - **A later change of the config**, such as one more project or worker: the user tells `orc-assistant`. In commands, its name is `orc-config`.
+- **How to look at it and update it**: in `~/orc`, `make status` shows the services and all sessions, and `make beta-update` gets the new version and restarts all. An installation from an archive has [another way to update](runbook.md#update-orc-from-an-archive).
 - **How to stop**: `orc lead stop orc-config` stops the lead. `orc service remove`, or `tmux -L orcd kill-server`, stops the page and the daemon.
 - **What does not work yet**, if a check failed or a step is open.
 - A terminal that was open before the setup does not know `orc`. The user opens a new one.

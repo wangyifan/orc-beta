@@ -17,8 +17,27 @@
 </p>
 
 <p align="center">
-  <a href="#install"><b>Install</b></a> &nbsp;·&nbsp; <a href="#first-lead-and-first-task"><b>First task</b></a> &nbsp;·&nbsp; <a href="#docs"><b>Docs</b></a>
+  <a href="#first-lead-and-first-task"><b>First task</b></a> &nbsp;·&nbsp; <a href="#docs"><b>Docs</b></a>
 </p>
+
+# Install
+
+## 1. Open Claude Code
+
+On Linux or macOS (experimental). [Get Claude Code](https://code.claude.com/docs/en/overview)
+
+## 2. Paste this
+
+```text
+Set up orc on this computer for me: https://github.com/wangyifan/orc-beta
+Follow docs/agent-setup.md in that repo step by step.
+```
+
+## 3. Answer its questions
+
+They are about `sudo`, your login and the trust in a directory. Then open http://127.0.0.1:4680, the page of orc.
+
+More: [requirements, installation by hand, update](#install-details)
 
 <p align="center">
   <img src="docs/assets/hero.png" alt="The web UI of orc: six leads with their pictures in the left column, the five workers of the lead “shop” below it, the usage limits at the bottom, and the chat in which this lead starts a worker, reads its result and reports to the user" width="960" />
@@ -215,18 +234,13 @@ Use one board for each problem, and none for separate tasks: each post costs the
 - **The web UI** (`orc web`) reads the files of orc, tmux and the transcripts of Claude Code.
 - **All state is in files** in `~/.orc`. You can restart the daemon and the web UI at any time, and the agents run on.
 
-## Install
-
-**With your coding agent.** Give it this prompt:
-
-```text
-Set up orc on this computer for me: https://github.com/wangyifan/orc-beta
-Follow docs/agent-setup.md in that repo step by step.
-```
+## Install details
 
 Agents: read [docs/agent-setup.md](docs/agent-setup.md) before you run a command. It has the exact steps, the questions for the user, and the checks.
 
-**By hand.** You need Linux, or macOS (experimental: read [macOS](docs/macos.md) first), Node 24 or later, tmux 3.2 or later, git, a C++ compiler with `make` and Python 3 (npm compiles one package), and [Claude Code](https://code.claude.com/docs/en/overview) with a login.
+**Requirements.** Linux, or macOS (experimental: read [macOS](docs/macos.md) first), Node 24 or later, tmux 3.2 or later, git, a C++ compiler with `make` and Python 3 (npm compiles one package), and [Claude Code](https://code.claude.com/docs/en/overview) with a login.
+
+**By hand.** Run these commands:
 
 ```bash
 git clone https://github.com/wangyifan/orc-beta.git
@@ -242,6 +256,8 @@ orc lead start orc-config
 On a Linux without systemd, run `orc daemon` and `orc web` in two terminals in place of the two lines with `service` and `loginctl`.
 
 `orc init` changes no file that is there. The lead that you start is `orc-assistant`: it creates all other leads. Commands call it `orc-config`.
+
+**Update.** Run `make beta-update` in the directory of orc (since `v0.6.0`). It gets the new version, builds it, and restarts the services and the leads. An older version and an installation from an archive have [another way](docs/runbook.md#update-orc). `make status` shows what runs, and `make help` lists all targets.
 
 ### First lead and first task
 

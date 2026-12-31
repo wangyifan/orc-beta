@@ -31,7 +31,7 @@ The trial does not log you out. To test the start after a login, install orc, lo
 1. Install the Command Line Tools of Apple: `xcode-select --install`. They have git, `make`, Python 3 and a C++ compiler.
 2. Install tmux, for example with [Homebrew](https://brew.sh): `brew install tmux`.
 3. Install Node 24 or later with [nvm](https://github.com/nvm-sh/nvm). With the Node of Homebrew, each `brew upgrade` deletes the directory that the services and the hooks of running agents use.
-4. Follow [Install](../README.md#install). Leave out `loginctl enable-linger`. If you work over SSH, start the lead `orc-config` on the page, see [below](#what-is-different-for-you).
+4. Follow the installation by hand in [Install details](../README.md#install-details). Leave out `loginctl enable-linger`. If you work over SSH, start the lead `orc-config` on the page, see [below](#what-is-different-for-you).
 
 - **An archive of orc that came through a browser or AirDrop** has a mark of macOS (`com.apple.quarantine`), and `tar` copies it to each file. Nobody has tested if macOS then blocks the services. Compare the checksum of the archive with the one of its sender. If it is right, remove the mark before you unpack: `xattr -d com.apple.quarantine orc-<version>.tgz`. "No such xattr" means that there is no mark.
 - The `make` of Apple does not know `--output-sync`. Run `make test build`.
