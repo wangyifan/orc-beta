@@ -80,8 +80,9 @@
   --error-text: light-dark(#b0302a, #ec8a7f);
   --added: light-dark(#dcf1e1, #1c2c22);
   --removed: light-dark(#fae2df, #362220);
-  /* The messages of the user: the landmarks of the strip next to the chat, and the bar in the chat. */
+  /* The messages of the user: the landmarks of the strip next to the chat, and the bar in the chat. Also the capsule "Lead" there. */
   --own: light-dark(#2f6fd6, #6ea8ff);
+  --on-own: light-dark(#ffffff, #10203a);
 
   --backdrop: light-dark(rgb(0 0 0 / 35%), rgb(0 0 0 / 55%));
   /* Behind a picture over the page, and the edge of that picture. The same in both themes. */
@@ -1458,6 +1459,17 @@ main {
   color: var(--soft);
   font-size: var(--small);
   font-weight: 500;
+}
+
+/* A message of the lead is easy to find. Only the word is blue, because a blue bar marks the messages of the user. */
+.prompt[data-from="lead"] strong {
+  display: block;
+  width: fit-content;
+  margin-bottom: var(--s1);
+  padding: 0 var(--s2);
+  border-radius: 999px;
+  background: var(--own);
+  color: var(--on-own);
 }
 
 .prompt p {
