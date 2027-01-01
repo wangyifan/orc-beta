@@ -203,10 +203,7 @@ There are two ways for messages. Workers always report to their lead. If several
 ### The lead and its workers
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/swarm-messages-dark.svg" />
-    <img src="docs/assets/swarm-messages-light.svg" alt="Chart in five steps. 1: you send a request to the lead. 2: the lead gives tasks to its workers, each in its own worktree. 3: a worker reports, and the report waits in an inbox until the lead is idle. 4: the lead reviews the work. 5: the lead sends you the result. A question or a permission prompt of a worker goes directly to you." width="480" />
-  </picture>
+  <img src="docs/assets/swarm-messages.webp" alt="Picture with three floors: you on a phone at the top, the page of the lead below it, and the pages of three workers at the bottom. Five steps connect them. 1: you send a request to the lead. 2: the lead gives a task to each worker. 3: a worker reports, and the report goes into the inbox of the lead. 4: the lead reviews the work. 5: the lead sends you the result. A question or a permission prompt of a worker goes directly to you." width="640" />
 </p>
 
 1. **Request.** You tell the lead what you want.
@@ -220,10 +217,7 @@ A question or a permission prompt of a worker goes to you, because only you can 
 ### The board
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/swarm-board-dark.svg" />
-    <img src="docs/assets/swarm-board-light.svg" alt="Chart: one board for one problem at the top, and below it, side by side, the lead and three workers. The board has posts of worker 3, of worker 1 and of the lead. All four can write to it with “orc post”. New posts arrive at the workers by themselves. The lead has to read them with “orc board”." width="480" />
-  </picture>
+  <img src="docs/assets/swarm-board.webp" alt="Picture of the board “faster-tests”, and below it, side by side, the pages of the lead and of the three workers test-cache, test-runner and test-setup. The board has three posts. test-setup, 14:05: “Fact: setup takes 40 of 60 s. So I work on that now.” test-cache, 14:09: “Failed idea: a bigger cache. Still 60 s, so do not try it.” lead, 14:12: “test-cache: help test-setup. test-runner merges at the end.” All four write with “orc post”. New posts arrive at the workers by themselves. The lead has to read them with “orc board”." width="640" />
 </p>
 
 The board is a shared place for one problem. Each worker on it and the lead can write a post at any time, with `orc post`.
