@@ -45,8 +45,8 @@ export interface Domain {
   /** The defaults for new workers, from the domain file and config.yaml. */
   worker: WorkerOptions;
   /**
-   * The picture for the page: a path, the name of a robot or a flower of orc, or "none" for letters. Without it, orc
-   * chooses a robot. Nobody has checked it yet, because a wrong value must not stop a command.
+   * The picture for the page: a path, the name of a robot, a flower or a bird of orc, or "none" for letters. Without it,
+   * orc chooses a robot. Nobody has checked it yet, because a wrong value must not stop a command.
    */
   avatar?: string | undefined;
   /** The color next to a high picture, always as "#" and six hex digits, because the page uses it in a style. */

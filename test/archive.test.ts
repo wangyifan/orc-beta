@@ -8,6 +8,8 @@ import { main } from "../src/main.ts";
 import { orcVersion } from "../src/version.ts";
 
 const PROJECT = join(import.meta.dirname, "..");
+/** The only part of .github/ that the public repo needs. */
+const FORM = ".github/ISSUE_TEMPLATE/x.yml";
 let root: string;
 let repo: string;
 let env: NodeJS.ProcessEnv;
@@ -19,7 +21,7 @@ beforeEach(() => {
   Object.assign(env, { HOME: root, XDG_CONFIG_HOME: root });
   run(root, "git", "init", "-q", "-b", "main", repo);
   for (const file of [".gitattributes", "scripts/archive.sh"]) cpSync(join(PROJECT, file), join(repo, file));
-  for (const file of [".claude/decisions.md", ".github/workflows/x.yml", "docs/.claude/kept.md", "CLAUDE.md"]) write(file, "x\n");
+  for (const file of [".claude/decisions.md", ".github/workflows/x.yml", ".github/x.yml", FORM, "docs/.claude/kept.md", "CLAUDE.md"]) write(file, "x\n");
   commit("feat: x");
 });
 
@@ -46,12 +48,13 @@ function commit(message: string): void {
 test("the archive has one directory with the version, and nothing private", () => {
   const file = archive("0.2.0");
   assert.equal(file, join(repo, "orc-0.2.0.tgz"));
-  const names = [".gitattributes", "CLAUDE.md", "VERSION", "docs/.claude/kept.md", "scripts/archive.sh"];
+  const names = [".gitattributes", FORM, "CLAUDE.md", "VERSION", "docs/.claude/kept.md", "scripts/archive.sh"];
   assert.deepEqual(list(file).sort(), names.map((name) => `orc-0.2.0/${name}`).sort());
   assert.equal(run(root, "tar", "-xzOf", file, "orc-0.2.0/VERSION"), "v0.2.0");
   // The source archives of GitHub come from `git archive` without options.
   git("archive", "-o", join(root, "plain.tar"), "HEAD");
-  assert.doesNotMatch(run(root, "tar", "-tf", join(root, "plain.tar")), /^\.(claude|github)/m);
+  const plain = run(root, "tar", "-tf", join(root, "plain.tar")).split("\n").filter((name) => /^\.(claude|github).*[^/]$/.test(name));
+  assert.deepEqual(plain, [FORM]);
 });
 
 test("the same commit and version give the same bytes, whatever the user has", () => {

@@ -49,10 +49,10 @@ The `make` targets of the [runbook](runbook.md#runbook), such as `make status`, 
 
 The trial checks orc on your Mac. You can run it, but orc does not need it. It builds orc, runs the tests, and then runs `orc init`, the services, the page, a draft of the config, a lead, a worker and the restarts with `make`. It prints "ok" or "FAIL" for each step. It needs a clone of this repo or an unpacked archive, and the programs from [Setup](#setup), but no config. Log in at the screen of the Mac first. Then you can also start it over SSH, but not with `--claude`: the Keychain is closed there, and Claude Code finds no login. Start that one in a terminal at the screen.
 
-```bash
-node test/mac-trial.ts             # with a stand-in for Claude Code: no login, no cost
-node test/mac-trial.ts --claude    # with the real one: you answer its questions about trust
-```
+| Command | What it uses |
+|---|---|
+| `node test/mac-trial.ts` | A stand-in for Claude Code: no login, no cost |
+| `node test/mac-trial.ts --claude` | The real Claude Code: you answer its questions about trust |
 
 - It uses its own directory in `/tmp`, its own home of orc, tmux sockets, port and LaunchAgents (`orc-trial-daemon` and `orc-trial-web`). It does not write to `~/.orc` or `~/Library/LaunchAgents`. At the end it stops and deletes all of this. Only `node_modules` and `dist` in the directory of orc stay. macOS can show a notification about new background items.
 - With `--claude`, the trial writes the draft of the config itself, and skips the picture, the usage limits, `orc interrupt` and `make restart-leads`. Claude Code also writes to its own files. The trial deletes its transcripts, but `~/.claude.json` keeps the trusted folders of the trial.

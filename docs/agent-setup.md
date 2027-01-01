@@ -2,7 +2,7 @@
 
 This page is for a coding agent that sets up orc on the computer of its user. The shorter steps for people are in [Install details](../README.md#install-details).
 
-You install orc and one lead, `orc-assistant`. The user adds their projects later, in the chat with this lead. So do not ask about a project here.
+You install orc and one lead, `orc-assistant`. The user adds the other leads later, in the chat with this lead: one for each domain of their work, such as a product with several repos or their infrastructure. So do not ask about their domains or repos here.
 
 You can do the steps again at any time. Each step first looks at what is there, and no step writes over a file. If you cannot read this page on the web, clone the repo into a temporary directory to read it, and delete the clone after that.
 
@@ -12,7 +12,7 @@ You can do the steps again at any time. Each step first looks at what is there, 
 2. **Do not answer a question of Claude Code for the user.** This applies to the login, the question about trust in a folder, permission prompts, and each question about a setting.
 3. **Do not start Claude Code in a mode that skips permissions, and do not add permission rules** that the user did not ask for.
 4. **Do not print the token of the web UI**, in the chat or in a log. Do not read its file, and do not run `make web-token`: only the user may see the password. A new installation has no token.
-5. If a command is refused or fails and this page has no answer, stop and tell the user. Do not find a way around it.
+5. If a command is refused or fails and this page has no answer, stop and tell the user. Do not find a way around it. If it looks like an error of orc or of this page, give them this address for a report: https://github.com/wangyifan/orc-beta/issues/new/choose. Everybody can read a report, so name the private names and paths in the output that they should replace. Do not send anything yourself.
 
 ## 1. Look at the computer
 
@@ -36,12 +36,12 @@ echo "login shell: $(getent passwd "$(id -un)" | cut -d: -f7)"
 systemctl --user show-environment >/dev/null 2>&1 && echo "systemd: yes" || echo "systemd: no"
 loginctl show-user "$(id -un)" --property=Linger
 ls -d ~/orc ~/.orc/config.yaml ~/.orc/web-token; ls ~/.orc/domains
-tmux -L orcd ls    # the services of orc without systemd
+tmux -L orcd ls
 curl -s -o /dev/null -w 'port 4680: %{http_code}\n' http://127.0.0.1:4680/login
 echo "inside orc: ${ORC_DOMAIN:-no}, over SSH: ${SSH_CONNECTION:-no}"
 ```
 
-Errors such as "No such file" or "command not found" are answers too: the thing is not there. Then decide:
+Errors such as "No such file" or "command not found" are answers too: the thing is not there. `tmux -L orcd ls` looks for the services of orc without systemd. Then decide:
 
 | You see | Do this |
 |---|---|
@@ -68,7 +68,7 @@ Say in the same message:
 
 - what is missing on the computer, and the `sudo` command from step 3. If step 1 said `systemd: yes` and `Linger=no`, or nothing about linger, add `sudo loginctl enable-linger <their user name>`. The user leaves it out if they do not want orc at boot.
 - that you will install orc in `~/orc`, with its data in `~/.orc`
-- that you will start the lead `orc-assistant` at the end. It is a Claude Code session with the login of the user, and it does nothing until the user writes to it. The user then tells it which projects need a lead.
+- that you will start the lead `orc-assistant` at the end. It is a Claude Code session with the login of the user, and it does nothing until the user writes to it. The user then tells it which domains need a lead.
 - that each lead and each worker is a full Claude Code session, so it counts toward the limits of their Claude subscription, or toward their API costs. More workers at the same time use them up faster.
 
 ## 3. Requirements
@@ -82,10 +82,22 @@ Say in the same message:
 
 **Packages.** If one is missing, ask the user to run the command for their system:
 
+Debian and Ubuntu:
+
 ```bash
-sudo apt-get update && sudo apt-get install -y git tmux g++ make python3 curl    # Debian, Ubuntu
-sudo dnf install -y git tmux gcc-c++ make python3 curl                           # Fedora
-sudo pacman -S --needed git tmux gcc make python curl                            # Arch
+sudo apt-get update && sudo apt-get install -y git tmux g++ make python3 curl
+```
+
+Fedora:
+
+```bash
+sudo dnf install -y git tmux gcc-c++ make python3 curl
+```
+
+Arch:
+
+```bash
+sudo pacman -S --needed git tmux gcc make python curl
 ```
 
 If the user cannot use `sudo`, give them the command for their admin. Until then, you can do the rest of step 3 and the clone of step 4. Then stop. Do not install a compiler in another way.
@@ -172,10 +184,10 @@ It writes two files into `~/.orc` and prints `wrote` for each one, or `was there
 
 | File | Content |
 |---|---|
-| `config.yaml` | The limit for workers in all projects: 4 |
-| `domains/orc-config.yaml` | The lead `orc-assistant`. A domain is one area of work with one lead, often one project, and `orc-config` is the name of this domain in all commands. |
+| `config.yaml` | The limit for workers in all domains: 4 |
+| `domains/orc-config.yaml` | The lead `orc-assistant`. A domain is one area of work with one lead, and `orc-config` is the name of this domain in all commands. |
 
-It also prints the next commands. Follow this page in place of them. Do not copy `examples/`: it has values of a project that does not exist. Do not write a domain for a project of the user: `orc-assistant` does it later, and the user approves it.
+It also prints the next commands. Follow this page in place of them. Do not copy `examples/`: it has values of a project that does not exist. Do not write a domain for the work of the user: `orc-assistant` does it later, and the user approves it.
 
 Only if the user needs it, add to `~/.orc/config.yaml`:
 
@@ -207,10 +219,15 @@ It must print `has no problem`, then `no sessions` or a table, then the director
 
 ```bash
 orc service install
-loginctl enable-linger    # only if the user wants orc at boot, and has not done it in step 2
 ```
 
-- The first command warns if linger is off. Without linger, the services and the agents stop when the user logs out. If the second command fails, give the user `sudo loginctl enable-linger <their user name>`.
+Only if the user wants orc at boot, and has not done it in step 2:
+
+```bash
+loginctl enable-linger
+```
+
+- `orc service install` warns if linger is off. Without linger, the services and the agents stop when the user logs out. If `loginctl` fails, give the user `sudo loginctl enable-linger <their user name>`.
 - `a daemon runs outside of the service`: somebody started `orc daemon` by hand. Stop it as below, then try again.
 
 Check: `systemctl --user is-active orc-daemon orc-web` must print `active` two times. If not, read `journalctl --user -u orc-daemon -u orc-web -n 30`.
@@ -229,11 +246,11 @@ Check after 3 seconds: `tmux -L orcd ls` must show `daemon` and `web`. If one is
 
 ```bash
 orc lead start orc-config
-curl -sL -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4680/login    # must be 200
+curl -sL -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4680/login
 sleep 5; orc ls
 ```
 
-`orc lead start` must not warn that the daemon does not run. `already runs` is fine. The status of `orc-config/lead` in `orc ls` is one of these:
+The second command must print `200`. `orc lead start` must not warn that the daemon does not run. `already runs` is fine. The status of `orc-config/lead` in `orc ls` is one of these:
 
 | Status | Meaning |
 |---|---|
@@ -244,12 +261,12 @@ sleep 5; orc ls
 
 If the status is `waiting (input)`, ask the user to answer, and wait. They can do it on the page (step 8), or in a terminal:
 
-```bash
-orc approve orc-config/lead      # shows the question and its options
-orc approve orc-config/lead 2    # "Yes, I trust this folder"
-```
+| Command | What it does |
+|---|---|
+| `orc approve orc-config/lead` | Shows the question and its options |
+| `orc approve orc-config/lead 2` | Selects option 2, "Yes, I trust this folder" |
 
-Claude Code can ask more after that, for example about autocompact or the permission mode. Run `orc approve orc-config/lead` again after each answer, and let the user answer these questions too. When it fails with `shows no dialog that orc can read`, no question is open.
+Claude Code can ask more after that, for example about autocompact, or "Make auto mode your default permission mode?". These are settings of Claude Code, and orc works with each answer. Run `orc approve orc-config/lead` again after each answer, and let the user answer these questions too. When it fails with `shows no dialog that orc can read`, no question is open.
 
 If `orc approve` shows "Choose the text style" or a login, Claude Code is not set up yet. Do the part "Claude Code" of step 3, then run `orc lead stop orc-config` and `orc lead start orc-config`.
 
@@ -263,7 +280,8 @@ Tell the user, with the real values:
 - **The login**: the page has none, so each program and each user of this computer can control the agents there. The user adds a login with `make web-token` in `~/orc`. Recommend it if other people use this computer. If there is a login already, the user types their password. `cat ~/.orc/web-token` in their own terminal shows it. They must not share it.
 - **What is where**: orc in `~/orc`, all data in `~/.orc`, the limit of 4 workers at the same time (`max_workers_total`), and what else you installed or changed (Node, Claude Code, a line in `~/.bashrc`, linger).
 - **What to do now**: open the page, select `orc-assistant`, and answer the question about trust if it is open. Then write to it: "Add a lead for ~/projects/web-app", with the path of their own repo. The lead looks at the repo and proposes the rest. Claude Code can ask before the lead reads the repo. The user approves the result with "Approve" and starts the new lead with "Start". That lead gets the work, and it asks about trust one time too, as the first worker of each repo does.
-- **A later change of the config**, such as one more project or worker: the user tells `orc-assistant`. In commands, its name is `orc-config`.
+- **After a reboot**, the page is there again after some seconds. A lead can show `exited` for up to about a minute, until the daemon starts it again. It then continues its conversation.
+- **A later change of the config**, such as one more domain or worker: the user tells `orc-assistant`. In commands, its name is `orc-config`.
 - **How to look at it and update it**: in `~/orc`, `make status` shows the services and all sessions, and `make beta-update` gets the new version and restarts all. An installation from an archive has [another way to update](runbook.md#update-orc-from-an-archive).
 - **How to stop**: `orc lead stop orc-config` stops the lead. `orc service remove`, or `tmux -L orcd kill-server`, stops the page and the daemon.
 - **What does not work yet**, if a check failed or a step is open.
@@ -287,12 +305,12 @@ The steps are the same, with these changes. What ran on a Mac so far is in [What
 
 `orc --help | head -1` must print `usage: orc <command> [args]`. If it prints something else, the command is another program. Tell the user, and ask if orc can go before it on PATH: the lead calls `orc` by name. The programs `orcc` (GStreamer) and `orca` (a screen reader) have other names and are no problem.
 
-If it is this orc, first do the checks of steps 5, 6 and 7, without `orc init`. In step 7, look at the leads that are there and start none. Tell the user what works and what does not, and ask what they want: repair it, add a project, or update orc. Do not ask the questions of step 2 if the computer has the answer.
+If it is this orc, first do the checks of steps 5, 6 and 7, without `orc init`. In step 7, look at the leads that are there and start none. Tell the user what works and what does not, and ask what they want: repair it, add a lead, or update orc. Do not ask the questions of step 2 if the computer has the answer.
 
 - **Find its directory**: `readlink -f "$(command -v orc)"` ends with `dist/cli.js`. Use that directory and not `~/orc`. If the file is a starter from step 4, `cat` it: it has the path.
 - **Keep** the config, the login of the page and the services. Do not install a second copy, and do not run `make build` there without a question: running agents use these files.
 - **A repair**: do only the step whose check failed. If one of the two services does not run, start only that one.
-- **One more project**: the user tells `orc-assistant`, for example "Add a lead for ~/projects/web-app", and approves the result. In an older installation, the page can show this lead as `orc-config`.
+- **One more domain**: the user tells `orc-assistant`, for example "Add a lead for ~/projects/web-app", and approves the result. In an older installation, the page can show this lead as `orc-config`.
 - **`~/.orc/domains/orc-config.yaml` is missing**: offer to add `orc-assistant`. After a yes, run `orc init` and `orc lead start orc-config`. `orc init` changes no file that is there. If it is an `unknown command`, orc needs an update first. The services and the other leads need no restart.
 - **An update**: ask first, and say that each lead needs a restart after it. Then run `make beta-update` in its directory, see [Update orc](runbook.md#update-orc). Without `.git` in its directory, orc came [as an archive](runbook.md#update-orc-from-an-archive).
 

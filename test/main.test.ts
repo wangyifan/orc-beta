@@ -21,10 +21,10 @@ async function orc(argv: string[], home = EXAMPLES, commands?: Command[], env: N
   return { code, out: out.join("\n"), err: err.join("\n") };
 }
 
-test("--help lists every command and needs no config", async () => {
+test("--help lists every command that works and needs no config", async () => {
   const { code, out } = await orc(["--help"], "/nonexistent");
   assert.equal(code, 0);
-  for (const command of COMMANDS) assert.match(out, new RegExp(`^  ${command.name}\\b`, "m"));
+  for (const { name, run, early } of COMMANDS) assert.equal(new RegExp(`^  ${name}( |$)`, "m").test(out), Boolean(run ?? early), name);
 });
 
 test("no arguments prints the help and fails", async () => {
@@ -42,7 +42,7 @@ test("<command> --help prints the usage of the command", async () => {
 test("inside a session, commands see only the domain of the session", async () => {
   const seen: string[][] = [];
   const spy: Command = {
-    ...{ name: "spy", args: "", summary: "", issue: "" },
+    ...{ name: "spy", args: "", summary: "" },
     run: async (_, { config }) => void seen.push(Object.keys(config.domains)),
   };
   const home = mkdtempSync(join(tmpdir(), "orc-main-"));
@@ -70,11 +70,13 @@ test("a config error is printed without a stack trace", async () => {
   assert.doesNotMatch(err, /\n\s+at /);
 });
 
-test("a command that is not implemented names its issue", async () => {
-  const pending: Command = { name: "later", args: "", summary: "", issue: "HAR-0" };
+test("a command that is not implemented says so, and the help leaves it out", async () => {
+  const pending: Command = { name: "later", args: "", summary: "" };
   const { code, err } = await orc(["later"], EXAMPLES, [pending]);
   assert.equal(code, 1);
-  assert.equal(err, 'orc: "later" is not implemented yet (HAR-0)');
+  assert.equal(err, 'orc: "later" is not implemented yet');
+  const works: Command = { name: "now", args: "", summary: "", run: async () => {} };
+  assert.match((await orc(["--help"], EXAMPLES, [pending, works])).out, /^commands:\n  now  \n\n/m);
 });
 
 test("runs a command with its arguments and the config", async () => {
@@ -82,7 +84,6 @@ test("runs a command with its arguments and the config", async () => {
     name: "echo",
     args: "",
     summary: "",
-    issue: "HAR-0",
     run: async (args, { config, print }) => print(`${args.join(",")} ${Object.keys(config.domains)}`),
   };
   assert.deepEqual(await orc(["echo", "a", "b"], EXAMPLES, [echo]), { code: 0, out: "a,b web", err: "" });
@@ -92,7 +93,7 @@ test("a bug is not hidden as an OrcError", async () => {
   const run = (error: Error) => async () => {
     throw error;
   };
-  const base = { name: "fail", args: "", summary: "", issue: "HAR-0" };
+  const base = { name: "fail", args: "", summary: "" };
   await assert.rejects(orc(["fail"], EXAMPLES, [{ ...base, run: run(new TypeError("bug")) }]), TypeError);
   const { code } = await orc(["fail"], EXAMPLES, [{ ...base, run: run(new OrcError("expected")) }]);
   assert.equal(code, 1);

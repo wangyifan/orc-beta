@@ -1,0 +1,68 @@
+name: Something does not work
+description: An error, a setup that stopped, or a page that looks wrong. Takes about three minutes.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Everybody can read this issue.** Before you send it, replace private names, paths and code in what you paste:
+
+        - `make status` shows the names of your leads, repos, branches and tasks, and your user name in a path.
+        - The logs show these names too. They can also have the address of your page, the name of your computer, and parts of an error message.
+        - **Never paste the file `~/.orc/web-token`.** It is the password of your page, and the page controls your agents.
+
+        Is it a security problem? Do not write it here. [Report it in private](https://github.com/wangyifan/orc-beta/security/advisories/new).
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: With the error message, if there is one. You can drop a screenshot here.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do before it?
+      placeholder: |
+        1. I opened the chat of a worker.
+        2. I pressed "Stop".
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: Leave this out if it is clear.
+  - type: textarea
+    id: versions
+    attributes:
+      label: System and versions
+      description: |
+        The output of this command, on Linux and macOS. An error such as "command not found" is an answer too.
+        ```
+        uname -sm; sw_vers 2>/dev/null || grep PRETTY_NAME /etc/os-release; node --version; tmux -V; claude --version; orc --version
+        ```
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of make status
+      description: Run `make status` in the directory of orc. Leave this out if the setup did not come so far.
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        Only the lines from the time of the problem. With systemd:
+        ```
+        journalctl --user -u orc-daemon -u orc-web -n 50 --no-pager -o cat
+        ```
+        On macOS, or without systemd:
+        ```
+        tail -n 50 ~/.orc/logs/daemon.log ~/.orc/logs/web.log
+        ```
+        If a status is wrong or a message did not arrive, also `tail -n 50 ~/.orc/logs/hooks.log`.
+      render: text

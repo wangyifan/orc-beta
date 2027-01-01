@@ -1,18 +1,18 @@
 # Tasks
 
-```bash
-orc new web fix-login-redirect --prompt task.md    # also --model and --effort, for this task
-orc ls                            # all sessions, or `orc ls web`
-orc attach fix-login-redirect     # detach with the tmux prefix, then d
-orc send fix-login-redirect "Also add a test."    # or @file
-orc approve fix-login-redirect    # show the open dialog, then `orc approve fix-login-redirect allow`
-orc interrupt fix-login-redirect  # stop the present turn, as Escape does in the terminal
-orc read fix-login-redirect       # last answer, or --last N
-orc release fix-login-redirect    # give the session back to the lead
-orc resume fix-login-redirect     # start it again after a crash, or add a text to continue with
-orc rm fix-login-redirect
-orc gc --dry-run                  # what `orc gc` would remove
-```
+| Command | What it does |
+|---|---|
+| `orc new web fix-login-redirect --prompt task.md` | Starts a worker. `--model` and `--effort` are for this task only. |
+| `orc ls` | Lists all sessions. `orc ls web` lists those of one domain. |
+| `orc attach fix-login-redirect` | Opens the session. To leave it, press the tmux prefix, then d. |
+| `orc send fix-login-redirect "Also add a test."` | Sends a prompt. `@file` sends the text of a file. |
+| `orc approve fix-login-redirect` | Shows the open dialog. `orc approve fix-login-redirect allow` answers it. |
+| `orc interrupt fix-login-redirect` | Stops the present turn, as Escape does in the terminal |
+| `orc read fix-login-redirect` | Prints the last answer, or the last N with `--last N` |
+| `orc release fix-login-redirect` | Gives the session back to the lead |
+| `orc resume fix-login-redirect` | Starts it again after a crash. Add a text to continue with. |
+| `orc rm fix-login-redirect` | Removes the worker and its worktree |
+| `orc gc --dry-run` | Shows what `orc gc` would remove |
 
 Write `<domain>/<session>` if two domains have a session with the same name.
 
@@ -95,10 +95,10 @@ Workers do not hear of each other. A board changes that for workers that solve o
 ```bash
 orc new web faster-test-setup --board faster-tests --prompt setup.md
 orc new web faster-test-runner --board faster-tests --prompt runner.md
-orc board                         # the boards, with their workers and the number of posts
-orc board faster-tests            # all posts
 orc post --board faster-tests 'Runner: please combine the branches.'
 ```
+
+`orc board` lists the boards, with their workers and the number of posts. `orc board faster-tests` prints all posts of one.
 
 **When to use one**: two or more workers look for the solution of the same problem, and a fact or a failed idea of one saves work for another. **When not**: for separate tasks. Each post goes into the conversation of every other worker of the board and costs attention there. Mostly the lead decides this. You can also ask it for a board.
 

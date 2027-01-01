@@ -1,3 +1,5 @@
-# Private notes and the parts that only GitHub needs. This applies to each `git archive`, also to the source archives of GitHub.
+# Private notes and the parts that only the repo of the releases needs. This applies to each `git archive`, also to the source archives of GitHub.
 /.claude export-ignore
-/.github export-ignore
+# Not "/.github": git does not look into a directory that is left out, so nothing in it could come back.
+/.github/* export-ignore
+/.github/ISSUE_TEMPLATE -export-ignore

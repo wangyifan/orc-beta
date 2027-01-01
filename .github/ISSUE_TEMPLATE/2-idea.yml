@@ -1,0 +1,10 @@
+name: Idea or question
+description: Something that orc should do, or something that the docs do not answer.
+body:
+  - type: textarea
+    id: text
+    attributes:
+      label: What do you want to do, and what is in the way?
+      description: Everybody can read this issue, so write no private names, paths or code.
+    validations:
+      required: true

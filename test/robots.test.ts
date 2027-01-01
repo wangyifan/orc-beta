@@ -6,8 +6,10 @@ import { afterEach, beforeEach, test } from "node:test";
 import type { Domain } from "../src/config.ts";
 import { robotFile } from "../src/state.ts";
 import { Avatars } from "../src/web/avatar.ts";
-import { FLOWER_NAMES, flowerPicture, FLOWERS } from "../src/web/flowers.ts";
+import { EXTRA_PICTURES } from "../src/web/extra-pictures.ts";
 import { isRobot, ROBOT_NAMES, robotPicture, Robots } from "../src/web/robots.ts";
+
+const EXTRA_NAMES = Object.values(EXTRA_PICTURES).flatMap((colors) => Object.keys(colors));
 
 let home: string;
 let robots: Robots;
@@ -46,42 +48,53 @@ test("the repo has a picture for each robot, and no other", () => {
   assert.equal(ROBOT_NAMES.length, 10);
 });
 
-test("the repo has a picture for each flower, and no other", () => {
-  const files = readdirSync(dirname(flowerPicture("poppy"))).sort();
-  assert.deepEqual(files, FLOWER_NAMES.map((name) => `${name}.webp`).sort());
-  assert.equal(FLOWER_NAMES.length, 10);
-  // With one name for two pictures, the robot would win.
-  assert.ok(!FLOWER_NAMES.some(isRobot));
+test("the repo has a picture for each flower and each bird, and no other", () => {
+  assert.deepEqual(Object.keys(EXTRA_PICTURES), ["flowers", "birds"]);
+  for (const [set, colors] of Object.entries(EXTRA_PICTURES)) {
+    const files = readdirSync(join(import.meta.dirname, "../web", set)).sort();
+    assert.deepEqual(files, Object.keys(colors).map((name) => `${name}.webp`).sort());
+    assert.equal(files.length, 10);
+  }
 });
 
-test("a domain file can name each flower, and the look has its color", async () => {
-  const config = configOf(Object.fromEntries(FLOWER_NAMES.map((name) => [name, name])));
+test("no name is in two sets of pictures", () => {
+  // With one name for two pictures, the first set would win.
+  const names = [...ROBOT_NAMES, ...EXTRA_NAMES];
+  assert.deepEqual(names.filter((name, i) => names.indexOf(name) !== i), []);
+});
+
+test("a domain file can name each flower and each bird, and the look has its color", async () => {
+  const config = configOf(Object.fromEntries(EXTRA_NAMES.map((name) => [name, name])));
   const looks = await new Avatars((line) => log.push(line)).find(config);
-  for (const name of FLOWER_NAMES) {
-    const { avatar, color } = looks.get(name)!;
-    assert.deepEqual([avatar?.content, color], [readFileSync(flowerPicture(name)), FLOWERS[name]], name);
+  for (const [set, colors] of Object.entries(EXTRA_PICTURES)) {
+    for (const [name, expected] of Object.entries(colors)) {
+      const { avatar, color } = looks.get(name)!;
+      assert.deepEqual([avatar?.content, color], [readFileSync(join(import.meta.dirname, "../web", set, `${name}.webp`)), expected], name);
+    }
   }
   assert.deepEqual(log, []);
 });
 
-test("orc never chooses a flower, and a flower in a domain file does not change the choice", async () => {
-  const flowers = Object.fromEntries(FLOWER_NAMES.map((name) => [`with-${name}`, name]));
-  const found = await find({ ...flowers, ...leads(25) });
+test("orc never chooses a flower or a bird, and one in a domain file does not change the choice", async () => {
+  const named = Object.fromEntries(EXTRA_NAMES.map((name) => [`with-${name}`, name]));
+  const found = await find({ ...named, ...leads(25) });
   assert.deepEqual(Object.keys(found), Object.keys(leads(25)));
   for (const [name, robot] of Object.entries(found)) {
     assert.ok(isRobot(robot), robot);
     assert.equal(readFileSync(robotFile(home, name), "utf8"), `${robot}\n`);
   }
   assert.deepEqual(readdirSync(home).filter((name) => name.startsWith("with-")), []);
-  // The same leads without the flowers get the same robots.
+  // The same leads without the flowers and the birds get the same robots.
   rmSync(home, { recursive: true });
   mkdirSync(home);
   restart();
   assert.deepEqual(await find(leads(25)), found);
-  // The name of a flower in the state counts as a broken file.
-  breakState("d0", "poppy\n");
-  restart();
-  assert.ok(isRobot((await find(leads(25))).d0));
+  // The name of a flower or a bird in the state counts as a broken file.
+  for (const name of ["poppy", "owl"]) {
+    breakState("d0", `${name}\n`);
+    restart();
+    assert.ok(isRobot((await find(leads(25))).d0), name);
+  }
 });
 
 test("ten leads get ten robots, and more leads share them evenly", async () => {

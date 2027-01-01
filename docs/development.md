@@ -1,10 +1,10 @@
 # Development
 
 ```bash
-make -j3 --output-sync test build    # type check, offline unit tests, compile src/ to dist/
+make -j3 --output-sync test build
 ```
 
-The `make` of macOS does not know `--output-sync`: run `make test build` there. The tests run without a build. They keep compiled modules in `node_modules/.cache/node`. Node makes this directory, compares it with the source, and works without it, so you can delete it at any time.
+This checks the types, runs the unit tests without a network, and compiles `src/` to `dist/`. The `make` of macOS does not know `--output-sync`: run `make test build` there. The tests run without a build. They keep compiled modules in `node_modules/.cache/node`. Node makes this directory, compares it with the source, and works without it, so you can delete it at any time.
 
 - `src/tmux.ts` is the only module that starts tmux. Tests pass a fake runner. The tmux clients of the web UI have `ORC_WEB_TERMINAL=1` in their environment. The daemon reads it from `/proc`, or from `ps` on macOS, to tell them from `orc attach`.
 - `src/hook.ts` is `orc hook`: it writes the status of a session to its state file. `src/state.ts` has the form and the paths of these files. `src/present.ts` joins the status with the screen, and is the only place that decides if a session waits for the user.
@@ -37,7 +37,7 @@ The `make` of macOS does not know `--output-sync`: run `make test build` there. 
 - `src/browser/answer.ts` is the text field in a question. It keeps its text when the question draws again.
 - `src/browser/keys.ts` decides what Enter does with Shift, Ctrl or Cmd, in the terminal, in the chat and in a question, and which keys belong to the open list of leads. It has no DOM.
 - `src/browser/image-popup.ts` shows a picture of an answer or an image of a prompt over the page. `imageLink` makes the small image in the chat that opens it.
-- `src/web/robots.ts` has the names and the colors of the robots in `web/robots/`, chooses one for each lead without `avatar`, and saves it in `state/lead.robot`. `src/web/flowers.ts` has the names and the colors of the flowers in `web/flowers/`, which orc never chooses by itself. `src/web/avatar.ts` checks the pictures of the leads and gives each one a version. `src/browser/picture.ts` decides when the page shows a picture or the letters, and has no DOM. `src/browser/avatar.ts` is the element. `src/browser/hover.ts` decides when the large preview of a picture is open, and its place and size, and has no DOM. `src/browser/preview.ts` is its element. `src/web/ownfile.ts` reads the files that the config names, for sounds and pictures.
+- `src/web/robots.ts` has the names and the colors of the robots in `web/robots/`, chooses one for each lead without `avatar`, and saves it in `state/lead.robot`. `src/web/extra-pictures.ts` has the names and the colors of the flowers in `web/flowers/` and the birds in `web/birds/`, which orc never chooses by itself. `src/web/avatar.ts` checks the pictures of the leads and gives each one a version. `src/browser/picture.ts` decides when the page shows a picture or the letters, and has no DOM. `src/browser/avatar.ts` is the element. `src/browser/hover.ts` decides when the large preview of a picture is open, and its place and size, and has no DOM. `src/browser/preview.ts` is its element. `src/web/ownfile.ts` reads the files that the config names, for sounds and pictures.
 - `src/browser/drag.ts` decides when a press on a lead becomes a drag, where the lead lands and when the list scrolls, and `src/browser/order.ts` which order shows while the server saves a new one. Both have no DOM. `src/browser/lead-drag.ts` moves the rows. The list does not draw during a drag. `src/web/order.ts` reads and writes `lead-order.json`, and `arrange` in `src/web/shared.ts` joins it with the present domains.
 - `src/browser/strip.ts` decides what the strip next to the chat shows: the place of the block, where a drag scrolls, the lines, and the message for the tooltip. It has no DOM. `src/browser/minimap.ts` reads the rows from the page and draws the strip. The style sheet decides when there is a place for it (`.minimap`), and the button follows that. `src/browser/minimap-button.ts` has the button and the saved choice. `src/browser/place.ts` keeps the first visible line at its place when the width of the chat or of the diff changes.
 - `src/transcript.ts` finds the transcripts of a session and decides which one is the present conversation. The hooks write its id to `state/lead.conversation`, or to `conversation` in the state file of a worker. Without an id, the time of the last message decides, not the time of the file.
@@ -69,7 +69,7 @@ The `make` of macOS does not know `--output-sync`: run `make test build` there. 
 - `test/fixture.ts` gives each test a temporary home of orc, a repo and a fake tmux. The repo is a copy of a template, because git is slow. `startWorker()` gives the test a worker in the same way: use it if the test is not about `orc new`. `test/fixture.test.ts` compares it with the real `orc new`.
 - `test/clock.ts` has `withFastClock`, for a test with a fake screen: a time limit of orc ends there without a real wait. Do not use it if the test waits for a real process or request.
 - `test/lock.test.ts` uses the real locks of the system that it runs on, with several processes. `test/mac-trial.ts` is the [trial on a Mac](macos.md#trial), and `test/fake-claude.ts` its stand-in for Claude Code. After a change of the trial, run it on Linux too: it uses its own home and tmux sockets, and leaves out only launchd.
-- `src/commands.ts` lists the commands. A command without `run` and `early` is not implemented yet: now only `pr`.
+- `src/commands.ts` lists the commands. A command without `run` and `early` is not implemented yet, and `orc --help` leaves it out: now only `pr`.
 - `src/version.ts` has `orc --version`. In an unpacked archive it reads the file `VERSION`, and in a clone it asks `git describe`. `package.json` has no version, because nobody would keep it true. In a clone, the version is the one of the files, also if `dist/` is older.
 - `orc` runs the compiled `dist/`, not the `.ts` files. Hooks start `orc` on every tool call. `src/cli.ts` runs `orc hook` without the config and the other commands, which takes about 22 ms. `orc statusline` runs in the same way after each answer.
 - A failure exits with 1, never 2. Claude Code treats exit 2 from a hook as "block".
@@ -110,16 +110,18 @@ This also finds a `fixup!` commit that still needs a rebase.
 ## The archive
 
 ```bash
-scripts/archive.sh 0.2.0          # makes orc-0.2.0.tgz from HEAD
+scripts/archive.sh 0.2.0
 ```
 
-- It has one directory, `orc-0.2.0/`, with the files of the commit and the file `VERSION`. The same commit and version give the same bytes.
-- `.gitattributes` says what stays out: `.claude/` and `.github/`. Each `git archive` follows it, also the "Source code" that GitHub adds to a release. That one has no `VERSION`, so `orc --version` says "unknown version" there.
-- `.claude/decisions.md` has the reasons for the decisions. Only the repo has it, so no page of the docs may link to it.
+- This makes `orc-0.2.0.tgz` from `HEAD`. It has one directory, `orc-0.2.0/`, with the files of the commit and the file `VERSION`. The same commit and version give the same bytes.
+- `.gitattributes` says what stays out: `.claude/`, and all of `.github/` but the forms for issues in `ISSUE_TEMPLATE/`. Each `git archive` follows it, also the "Source code" that GitHub adds to a release. That one has no `VERSION`, so `orc --version` says "unknown version" there.
+- `.claude/decisions.md` has the reasons for the decisions. Only the repo where orc is developed has it, and not the archive or the public repo. So no page of the docs may link to it.
 - `make test build` works in the unpacked archive, and the GitHub Action "Release" runs the tests only there, before the build. So a test must not need a build, the git repo of orc, `.claude/` or `.github/`, and all of `test/` must be in the archive.
 - Put no private name, address or path into a file that is in the archive, also not into a test or a picture. No check finds them.
 
 ## Releases
+
+This part is about the repo where orc is developed. The public repo gets one commit for each version from there, with the content of the archive, so it does not have the files of `.github/` that this part names. [CONTRIBUTING.md](../CONTRIBUTING.md) says what this means for a pull request.
 
 Each push to `main` starts the GitHub Action "Release" (`.github/workflows/release.yml`). If a new commit needs a release, it makes the tag `v<version>` and a release on GitHub, with notes from the commits and the archive `orc-<version>.tgz`. There is nothing to do by hand. The Action writes no commit to `main`.
 
@@ -161,9 +163,10 @@ The trial runs the steps of the workflow with the real semantic-release, a bare 
 
 ```bash
 make node_modules && cd .github/release && npm ci --ignore-scripts
-node trial.mjs           # about 1 minute
-node trial.mjs --full    # also builds and tests the archive
+node trial.mjs
 ```
+
+This takes about 1 minute. `node trial.mjs --full` also builds and tests the archive.
 
 - `make test` does not check `.github/`, so nothing but the trial finds an error there before the push.
 - Never start semantic-release by hand in a clone with the real remote, also not with `--dry-run`: it tries a push.
@@ -173,8 +176,10 @@ node trial.mjs --full    # also builds and tests the archive
 ## Secret scan
 
 ```bash
-make hooks    # once for each clone: gets gitleaks and switches on the hooks in .githooks/, also the one for messages
+make hooks
 ```
+
+Run it once for each clone. It gets gitleaks and switches on the hooks in `.githooks/`, also the one for messages.
 
 | Check | Scans |
 |---|---|

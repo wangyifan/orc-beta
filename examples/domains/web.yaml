@@ -18,8 +18,8 @@ permissions:
     - Bash(npm ci)
     - Bash(npm test)
 # The picture of the lead on the page. Without it, orc chooses one of its robots. This is the name of a robot such as
-# locksmith or of a flower such as poppy, the path of your own picture (WebP, PNG or JPEG, at most 1 MB), or none for
-# letters.
+# locksmith, of a flower such as poppy or of a bird such as owl, the path of your own picture (WebP, PNG or JPEG, at most
+# 1 MB), or none for letters.
 # avatar: ~/.orc/avatars/web.webp
 # The color at the left of a picture that is higher than wide, such as 3:4. It needs the quotes.
 # avatar_color: "#b4893b"

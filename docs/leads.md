@@ -1,15 +1,15 @@
 # Leads
 
-```bash
-orc lead start web      # starts the lead, or continues its last conversation
-orc attach web/lead     # give it work
-orc lead stop web
-orc lead restart web    # stop and start: same conversation, present persona and rights
-orc lead handoff web    # ask the lead to write down its work in progress
-orc lead new web        # replace the lead with one that has a new conversation
-```
+| Command | What it does |
+|---|---|
+| `orc lead start web` | Starts the lead, or continues its last conversation |
+| `orc attach web/lead` | Opens the lead in the terminal, so that you can give it work |
+| `orc lead stop web` | Stops the lead |
+| `orc lead restart web` | Stops and starts it: same conversation, present persona and rights |
+| `orc lead handoff web` | Asks the lead to write down its work in progress |
+| `orc lead new web` | Replaces the lead with one that has a new conversation |
 
-A new installation has one lead, `orc-assistant`. Its domain is `orc-config`, and commands need that name. To get the lead of a project, tell `orc-assistant` "Add a lead for ~/projects/shop", see [Config](config.md#changes-with-a-draft).
+Each lead is the expert for one domain: an area of your work, such as a product with several repos or your infrastructure. A new installation has one lead, `orc-assistant`. Its domain is `orc-config`, and commands need that name. To get another lead, tell `orc-assistant` "Add a lead for ~/projects/shop", see [Config](config.md#changes-with-a-draft).
 
 A lead is a Claude Code session in `~/.orc/<domain>/`. It splits your request, starts workers with `orc new`, reviews their results and reports to you. After a crash or a reboot, the daemon starts it again: the conversation that it had last continues, also after `/clear`, `/resume` or `/branch`, with the present persona and memory. Close a lead with `orc lead stop`, or with `/exit` in the session.
 

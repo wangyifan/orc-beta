@@ -68,7 +68,7 @@ export function sendAsset(request: IncomingMessage, response: ServerResponse, fi
   else response.writeHead(200, { "Content-Type": type }).end(content);
 }
 
-const PROBLEMS = { wrong: "This token is wrong.", busy: "Too many attempts at the same time. Try again." };
+const PROBLEMS = { wrong: "This password is wrong.", busy: "Too many attempts at the same time. Try again." };
 
 /** The login page has no script. The texts are fixed: nothing from the request goes into the page. */
 export function showProblem(html: string, query: URLSearchParams): string {

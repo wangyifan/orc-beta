@@ -3,8 +3,8 @@ import type { ChatRow } from "../web/api.ts";
 /** What the empty chat of the lead `orc-config` says to a new user, and when. It has no DOM, so that a test can run it. */
 
 export const ABOUT = [
-  "This agent sets up a lead for each of your projects and changes the config of orc. It writes a draft, and nothing is live before you press “Approve”.",
-  "A lead is an agent that plans the work on one project and gives the tasks to other agents, its workers.",
+  "This agent sets up a lead for each domain of your work, such as a product or your infrastructure, and changes the config of orc. It writes a draft, and nothing is live before you press “Approve”.",
+  "A lead is an agent that plans the work in one domain and gives the tasks to other agents, its workers.",
   "Start with an example, and change it before you send it:",
 ];
 

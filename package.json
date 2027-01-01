@@ -1,6 +1,13 @@
 {
   "name": "tmux_orca",
-  "description": "Multi-agent harness: one git worktree + tmux session + Claude Code per task",
+  "description": "One lead for each area of your work. It manages a group of Claude Code agents for you.",
+  "license": "MIT",
+  "homepage": "https://github.com/wangyifan/orc-beta#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wangyifan/orc-beta.git"
+  },
+  "bugs": "https://github.com/wangyifan/orc-beta/issues",
   "private": true,
   "type": "module",
   "bin": {

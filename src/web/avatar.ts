@@ -2,10 +2,10 @@ import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import type { Config, Domain } from "../config.ts";
+import { EXTRA_PICTURES, findExtraPicture, type Shipped } from "./extra-pictures.ts";
 import { typeOf } from "./filetype.ts";
-import { FLOWER_NAMES, flowerPicture, FLOWERS, isFlower } from "./flowers.ts";
 import { readOwnFile } from "./ownfile.ts";
-import { isRobot, ROBOT_NAMES, robotPicture, ROBOTS, Robots } from "./robots.ts";
+import { isRobot, robotPicture, ROBOTS, Robots } from "./robots.ts";
 
 // No SVG, because it can hold scripts.
 const TYPES = ["image/webp", "image/png", "image/jpeg"];
@@ -21,13 +21,6 @@ export interface Avatar {
 export interface Look {
   avatar?: Avatar | undefined;
   color?: string | undefined;
-}
-
-/** A picture that orc ships, with the color next to it. */
-interface Shipped {
-  name: string;
-  path: string;
-  color: string;
 }
 
 /** The pictures of the leads. It reads a file again only after a change, because the overview asks once a second. */
@@ -74,13 +67,14 @@ export class Avatars {
 
 function findShipped(name: string | undefined): Shipped | undefined {
   if (isRobot(name)) return { name, path: robotPicture(name), color: ROBOTS[name] };
-  if (isFlower(name)) return { name, path: flowerPicture(name), color: FLOWERS[name] };
-  return undefined;
+  return findExtraPicture(name);
 }
 
 function readAvatar(path: string): Avatar {
   if (!isAbsolute(path)) {
-    const names = `a robot (${ROBOT_NAMES.join(", ")}) or a flower (${FLOWER_NAMES.join(", ")})`;
+    const list = (set: object) => Object.keys(set).join(", ");
+    const { flowers, birds } = EXTRA_PICTURES;
+    const names = `a robot (${list(ROBOTS)}), a flower (${list(flowers)}) or a bird (${list(birds)})`;
     throw new Error(`must be an absolute path or start with ~/, or be "none" or the name of ${names}`);
   }
   const content = readOwnFile(path);

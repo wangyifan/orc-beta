@@ -2,7 +2,7 @@
 
 `orc` runs many Claude Code agents on one machine. Each task gets its own git worktree, tmux session and `claude` process.
 
-`orc --help` lists the commands and shows which of them are not implemented yet.
+`orc --help` lists the commands.
 
 ## Setup
 
@@ -44,7 +44,7 @@ What happens when something ends:
 
 | Event | Result |
 |---|---|
-| Reboot, or a lead crashes | The daemon starts the lead again within 10 s, at most once a minute. The lead continues its conversation. If it was in the middle of a turn, it gets a message. |
+| Reboot, or a lead crashes | The daemon starts the lead again, usually within 10 s. It waits until one minute after the last start of this lead, so the lead can show `exited` for up to about a minute, for example after a reboot. The lead continues its conversation. If it was in the middle of a turn, it gets a message. |
 | A worker crashes, or a reboot stops it | The status is `exited`. The lead gets a message and can run `orc resume`. Without a lead, you get a ping. |
 | You close a session with `/exit` or Ctrl-C | It stays closed. The lead hears about a worker that was not done. |
 | A lead or a worker goes to the background of Claude Code | Its turn goes on. The daemon opens it in the terminal again within 10 s, at most once a minute. |
@@ -84,10 +84,10 @@ An older version does not have this target. Run `git pull && make build && orc s
 
 ### Update orc from an archive
 
-Do not unpack a new archive over the old directory: files that the new version does not have would stay there, and `make build` would compile them. Build the new version next to the old one, and then exchange the two directories:
+Do not unpack a new archive over the old directory: files that the new version does not have would stay there, and `make build` would compile them. Build the new version next to the old one, and then exchange the two directories. `orc-<version>.tgz` is the archive of the release:
 
 ```bash
-mkdir ~/orc-new && tar xzf orc-<version>.tgz -C ~/orc-new --strip-components 1    # the archive of the release
+mkdir ~/orc-new && tar xzf orc-<version>.tgz -C ~/orc-new --strip-components 1
 make -C ~/orc-new build
 mv ~/orc ~/orc.old && mv ~/orc-new ~/orc
 orc service install
@@ -97,13 +97,17 @@ The agents run on, because the path stays the same. Now do the steps of [After a
 
 ## Go back to an older config
 
-`~/.orc/config.git` has each approved version of `config.yaml`, `domains/*.yaml` and `personas/*.md`. A change by hand gets there with the next approval.
+`~/.orc/config.git` has each approved version of `config.yaml`, `domains/*.yaml` and `personas/*.md`. A change by hand gets there with the next approval. Run these commands in `~/.orc`:
+
+| Command | What it does |
+|---|---|
+| `git --git-dir config.git log --stat` | Lists all versions |
+| `git --git-dir config.git show 936a50f` | Shows one change |
+| `git --git-dir config.git --work-tree . diff` | Shows the changes by hand since the last approval |
+
+Then bring back the files of the version that you want:
 
 ```bash
-cd ~/.orc
-git --git-dir config.git log --stat                              # all versions
-git --git-dir config.git show 936a50f                            # one change
-git --git-dir config.git --work-tree . diff                      # changes by hand since the last approval
 git --git-dir config.git --work-tree . checkout 936a50f -- domains/web.yaml personas/web.md
 orc config check
 ```
@@ -155,11 +159,11 @@ A run that fails deletes no snapshot. It can leave a directory with the ending `
 
 ### Get one file back
 
-Do not edit a file in a snapshot: the other snapshots can share it. Copy it.
+Do not edit a file in a snapshot: the other snapshots can share it. Copy it. Here, `ls` lists all versions of a memory fact:
 
 ```bash
 cd /mnt/disk2/orc-backups
-ls -l */memory/web/use-utc.md                                              # all versions of a memory fact
+ls -l */memory/web/use-utc.md
 diff 2026-12-28_041500/memory/web/use-utc.md ~/.orc/memory/web/use-utc.md
 cp -p 2026-12-28_041500/memory/web/use-utc.md ~/.orc/memory/web/use-utc.md
 ```

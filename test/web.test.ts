@@ -125,8 +125,8 @@ test("the token gives a login that needs no list on the server and ends after 30
   assert.deepEqual([isLoggedIn(TOKEN, request, Date.now() + 29 * day), isLoggedIn(TOKEN, request, Date.now() + 31 * day)], [true, false]);
 });
 
-test("the login page says that the token was wrong, and shows nothing of the request", async () => {
-  const text = "This token is wrong.";
+test("the login page says that the password was wrong, and shows nothing of the request", async () => {
+  const text = "This password is wrong.";
   const [clean, wrong] = [await get("/login", {}), await get("/login?wrong=%3Cb%3Esecret", {})];
   const [before, after] = [await clean.text(), await wrong.text()];
   assert.ok(!before.includes(text));
@@ -257,7 +257,7 @@ test("the overview has the version of a picture, and the browser can keep that v
   assert.equal(await versionOf(), undefined);
 });
 
-test("a lead without a picture gets a robot of orc with its color, and `avatar` can name another one or a flower", async () => {
+test("a lead without a picture gets a robot of orc with its color, and `avatar` can name another one, a flower or a bird", async () => {
   const look = async () => {
     const { avatar, avatarColor } = (await untilOverview(() => true)).domains[0]!;
     const response = await get(`/api/avatar?domain=web&version=${avatar}`);
@@ -273,8 +273,12 @@ test("a lead without a picture gets a robot of orc with its color, and `avatar` 
   assert.equal((await look()).color, "#000000");
   setAvatar("avatar: tiger-lily");
   assert.deepEqual(await look(), { content: picture("tiger-lily", "flowers"), color: "#f57b25" });
-  setAvatar('avatar: tiger-lily\navatar_color: "#000000"');
-  assert.equal((await look()).color, "#000000");
+  setAvatar("avatar: owl");
+  assert.deepEqual(await look(), { content: picture("owl", "birds"), color: "#c7955c" });
+  for (const name of ["tiger-lily", "owl"]) {
+    setAvatar(`avatar: ${name}\navatar_color: "#000000"`);
+    assert.equal((await look()).color, "#000000");
+  }
   setAvatar("");
   web.stop();
   await start();
@@ -352,8 +356,9 @@ test("a wrong picture leaves the letters, and the log says why one time", async 
   assert.match(await problem(), /^warning: "avatar" in domains\/web\.yaml: \/.*robot\.webp does not exist\. The page shows letters for this lead\.$/);
   assert.match(await problem("robot.webp"), /must be an absolute path or start with ~\//);
   assert.match(await problem("5"), /must be an absolute path or start with ~\//);
-  assert.match(await problem("locksmit"), /"none" or the name of a robot \(builder, scout, .*, miner\) or a flower \(poppy, iris, .*, passionflower\)\. The page shows letters/);
-  assert.match(await problem("popy"), /or a flower \(poppy, /);
+  assert.match(await problem("locksmit"), /"none" or the name of a robot \(builder, scout, .*, miner\), a flower \(poppy, iris, .*, passionflower\) or a bird \(cardinal, kingfisher, .*, starling\)\. The page shows letters/);
+  assert.match(await problem("popy"), /, a flower \(poppy, /);
+  assert.match(await problem("owls"), /or a bird \(cardinal, /);
   assert.match(await problem(f.root), /is not a file/);
   for (const content of ['<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', "GIF89a\0", "%PDF-1.7", ""]) {
     writeFileSync(file, content);

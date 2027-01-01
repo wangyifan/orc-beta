@@ -76,10 +76,10 @@ web:
 
 ## Login
 
-**The page gives full control of your agents, and so of your user account.** A new installation has no login. Then each program and each user of this computer can use the page, and so can your agents: they could answer their own permission prompts there. Add a login if other people have an account on this computer, or if you want to use the page from a phone or another computer:
+**The page gives full control of your agents, and so of your user account.** A new installation has no login. Then each program and each user of this computer can use the page, and so can your agents: they could answer their own permission prompts there. Add a login if other people have an account on this computer, or if you want to use the page from a phone or another computer. Run this in the directory of orc:
 
 ```bash
-make web-token    # in the directory of orc
+make web-token
 ```
 
 Type a password with at least 8 characters, or press Enter for a random one. Your password does not show. The command writes `~/.orc/web-token`, which only you can read, and restarts the page, so that the open pages need the login too. Only you can run it, in a terminal, and not an agent. `make status` says if the page has a login.
@@ -144,6 +144,7 @@ To choose the picture yourself, add `avatar` to `~/.orc/domains/<domain>.yaml`:
 | no key | the robot that orc has chosen |
 | the name of a robot, such as `locksmith` | this robot. orc does not give it to a new lead, but a lead that has it already keeps it. |
 | the name of a flower, such as `poppy` | this flower |
+| the name of a bird, such as `owl` | this bird |
 | a path, such as `~/.orc/avatars/web.webp` | your own picture |
 | `none` | the first letters of the domain |
 
@@ -167,9 +168,19 @@ The ten flowers are watercolors, seen from above. orc never chooses one by itsel
 | `hydrangea` | blue, a ball of small flowers | `hellebore` | green, with dark red edges |
 | `tiger-lily` | orange, with dark spots | `passionflower` | white and teal, with a violet center |
 
-A flower is square, so it fills the whole square on the page, without a color at the left.
+The ten birds are watercolors too, each with its head and breast. orc never chooses one by itself either:
 
-The files are in [`web/robots/`](../web/robots) and [`web/flowers/`](../web/flowers). They were made for orc, the flowers with a picture tool of OpenAI, and have the same license as the repo (MIT).
+| Name | Picture | Name | Picture |
+|---|---|---|---|
+| `cardinal` | red, with a crest and a black face | `toucan` | black and white, with a large orange beak |
+| `kingfisher` | teal and orange, with a long beak | `peacock` | blue, with a small fan on its head |
+| `oriole` | yellow, with a black wing | `hummingbird` | green, with a magenta throat |
+| `owl` | light brown, with a white face like a heart | `hoopoe` | orange, with a large crest and a curved beak |
+| `flamingo` | pink, with a curved neck | `starling` | violet, with a white belly |
+
+A flower and a bird are square, so they fill the whole square on the page, without a color at the left.
+
+The files are in [`web/robots/`](../web/robots), [`web/flowers/`](../web/flowers) and [`web/birds/`](../web/birds). They were made for orc, the flowers and the birds with a picture tool of OpenAI, and have the same license as the repo (MIT).
 
 ### Your own picture
 
@@ -180,7 +191,7 @@ avatar_color: "#b4893b"    # optional, and only for a high picture
 
 - The file is on the computer that runs `orc web`. It is a WebP, PNG or JPEG file, and has at most 1 MB. SVG does not work, because it can hold scripts.
 - The page shows it in a square of 28 to 40 px. A picture that is higher than wide keeps its ratio and stands at the right. The color fills the rest at the left: 1/4 of the square for a picture of 3:4. A square picture fills all of it. The page cuts off the sides of a wide picture.
-- `avatar_color` is `#` and six hex digits. **Put it in quotes**, because YAML reads a `#` without quotes as a comment. A wrong value is an error of the config, which stops the commands of orc. Without the key, the page uses the color of the robot or the flower, or for your own picture the color that the letters have. The key also wins over the color of a robot or a flower. It does not change the letters.
+- `avatar_color` is `#` and six hex digits. **Put it in quotes**, because YAML reads a `#` without quotes as a comment. A wrong value is an error of the config, which stops the commands of orc. Without the key, the page uses the color of the robot, the flower or the bird, or for your own picture the color that the letters have. The key also wins over the color of a robot, a flower or a bird. It does not change the letters.
 - If you hold the mouse over the picture in the left column, a preview opens. It shows the whole picture, 500 px wide: 500×667 px for 3:4, and 500×500 px for a square. It is smaller in a small window. It does not have the color. It closes when the mouse leaves the picture, on a click and on a scroll. A page of at most 760 px and a device without a mouse have no preview, and letters have none.
 - The best file has 3:4 and 1000×1333 pixels. A width of 1000 pixels is sharp in the preview on a screen with factor 2. A smaller picture works too, but the preview is then less sharp. Without the preview, a height of 144 pixels is enough.
 - The picture of a lead that does not run is grey, but its preview has colors.

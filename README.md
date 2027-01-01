@@ -1,6 +1,6 @@
-<h1 align="center">
-  <img src="web/icon.svg" alt="" width="56" valign="middle" />&nbsp; orc
-</h1>
+<p align="center">
+  <a href="#orc-demo"><img src="docs/assets/banner.webp" alt="orc: One lead for each area of your work. It manages a group of Claude Code agents for you. Behind the text, the page of two leads and a phone with a question that waits for the user." width="100%" /></a>
+</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4c4f57?style=flat" alt="License: MIT" /></a>
@@ -8,18 +8,11 @@
   <img src="https://img.shields.io/badge/Node-24%20or%20later-4c4f57?style=flat" alt="Node 24 or later" />
 </p>
 
-<h3 align="center">Many Claude Code agents on one machine, and one lead per project to talk to.</h3>
+Starting five Claude Code sessions is easy. Keeping track of them is the hard part. orc gives each domain of your work a lead. A domain can be a product with several repos, your infrastructure, a data pipeline, or your ad campaigns. The lead is the expert for it: it knows the goal, remembers your decisions, and uses [your tools](docs/leads.md#repos-and-tools-of-a-lead).
 
-<p align="center">
-  A lead is the expert for one domain, such as a project. It knows the goal, keeps the facts in its memory, and works with several repos and <a href="docs/leads.md#repos-and-tools-of-a-lead">your tools</a>.
-  You tell it what you want. The lead plans the work, gives tasks to workers, reviews the results and reports to you.
-  Each worker is a Claude Code session with its own git worktree, branch and tmux session.
-  You see and steer all of them from the browser, the phone or the terminal.
-</p>
+Tell the lead what you want. It splits the work, starts workers in their own git worktrees, reviews their results, and reports to you. Follow and steer everything from the browser, your phone or the terminal.
 
-<p align="center">
-  <a href="#first-lead-and-first-task"><b>First task</b></a> &nbsp;·&nbsp; <a href="#docs"><b>Docs</b></a>
-</p>
+**This is a beta.** If something does not work or is missing, [open an issue](https://github.com/wangyifan/orc-beta/issues/new/choose). &nbsp;·&nbsp; **[Watch the demo](#orc-demo)** &nbsp;·&nbsp; **[First task](#first-lead-and-first-task)** &nbsp;·&nbsp; **[Docs](#docs)**
 
 # Install
 
@@ -36,11 +29,11 @@ Follow docs/agent-setup.md in that repo step by step.
 
 ## 3. Answer its questions
 
-They are about `sudo`, your login and the trust in a directory.
+They are about `sudo`, your login and the trust in a directory. It takes about 5 minutes and downloads up to 550 MB.
 
 ## 4. Talk to orc-assistant
 
-This lead creates your other leads, for example one for each project. Open http://127.0.0.1:4680, select `orc-assistant` and write:
+This lead creates your other leads, one for each domain of your work. Open http://127.0.0.1:4680, select `orc-assistant` and write:
 
 ```text
 Add a lead for ~/projects/shop
@@ -50,8 +43,13 @@ Press "Approve", then "Start", and give the new lead its first task. [What happe
 
 More: [requirements, installation by hand, update](#install-details)
 
+<a name="orc-demo"></a>
+
 <p align="center">
-  <img src="docs/assets/hero.png" alt="The web UI of orc: six leads with their pictures in the left column, the five workers of the lead “shop” below it, the usage limits at the bottom, and the chat in which this lead starts a worker, reads its result and reports to the user" width="960" />
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/hero.png" />
+    <img src="docs/assets/demo.webp" alt="A demo of orc in 80 seconds. 1: the user asks the lead “shop” for gift cards, and it starts three workers. 2: the user adds that buyers pick the day of arrival, and the lead starts a fourth worker. 3: the user approves a command of a worker on a phone. 4: the lead reads a diff, finds a mistake and sends it back. 5: the lead reports four finished branches, and the user answers “merge”. 6: in the same chat, the user types @ and hands the launch over to the lead “marketing”. 7: it starts three workers. 8: the workers show a post, a picture and an email. 9: the lead checks the picture and sends it back, because it does not say that buyers pick the day. 10: the lead shows the finished launch, and sends nothing without approval." width="960" />
+  </picture>
 </p>
 
 ## Features
@@ -62,7 +60,7 @@ More: [requirements, installation by hand, update](#install-details)
 
 ### Leads and workers
 
-Talk to one lead per project. The lead splits your request, starts a worker for each part, and reads the result before it reports. You do not have to watch: a worker that is done wakes its lead.
+Talk to one lead per domain. The lead splits your request, starts a worker for each part, and reads the result before it reports. You do not have to watch: a worker that is done wakes its lead.
 
 [Docs →](docs/leads.md)
 
@@ -76,7 +74,7 @@ Talk to one lead per project. The lead splits your request, starts a worker for 
 
 ### Parallel worktrees
 
-Each task gets a new worktree on its own branch, so workers do not change the files of each other or your checkout. You set how many workers run at the same time, per project and for the machine. More tasks wait in a queue.
+Each task gets a new worktree on its own branch, so workers do not change the files of each other or your checkout. You set how many workers run at the same time, per domain and for the machine. More tasks wait in a queue.
 
 [Docs →](docs/tasks.md)
 
@@ -160,7 +158,7 @@ Type "@" in any chat to send your message to another lead. Quote an earlier mess
 
 ### Memory in plain files
 
-A lead keeps the facts of its project in Markdown files that you can read and edit. If all projects need a fact, the lead proposes it, and you approve or reject it.
+A lead keeps the facts of its domain in Markdown files that you can read and edit. If all domains need a fact, the lead proposes it, and you approve or reject it.
 
 [Docs →](docs/personas-and-memory.md#memory)
 
@@ -191,14 +189,14 @@ A long conversation loses details. Ask the lead for a handoff, edit it, and star
 - **[Files in a prompt](docs/web-ui.md#files-in-a-prompt)**: add images, PDFs, text, HTML, Office and ZIP files.
 - **[Slack pings](docs/status-and-pings.md)**: get a message when a session is done, needs you, or has an error.
 - **[Recovery](docs/runbook.md#runbook)**: after a crash or a reboot, the leads continue their conversations.
-- **[Model and effort](docs/config.md#model-and-effort-of-workers)**: set them for all workers, one project, or one task.
+- **[Model and effort](docs/config.md#model-and-effort-of-workers)**: set them for all workers, one domain, or one task.
 - **[Env files](docs/tasks.md)**: orc copies ignored files that you name, such as `.env.local`, into each new worktree.
 - **[Cleanup](docs/tasks.md)**: `orc gc` removes old workers whose work is merged.
 - **[A command for everything](docs/tasks.md)**: what you do with an agent in the page also works with `orc`.
 
 ## How the swarm works
 
-You talk to one lead for each project. The lead splits your request into tasks and starts a worker for each task. The workers run at the same time, each in its own git worktree, so they do not change the files of each other.
+You talk to one lead for each domain. The lead splits your request into tasks and starts a worker for each task. The workers run at the same time, each in its own git worktree, so they do not change the files of each other.
 
 There are two ways for messages. Workers always report to their lead. If several workers solve the same problem, the lead can also give them a board, where they tell each other what they find.
 
@@ -217,7 +215,7 @@ There are two ways for messages. Workers always report to their lead. If several
 4. **Review.** The lead reads the diff. If something is wrong, it sends the work back to the same worker.
 5. **Result.** The lead reports to you.
 
-A question or a permission prompt of a worker goes to you, because only you can answer it. You can also [write to a worker directly](docs/leads.md#work-with-a-worker-directly). The lead then gets a copy, and its own messages to that worker wait until the worker is released. Leads of different projects can send [mail](docs/leads.md) to each other.
+A question or a permission prompt of a worker goes to you, because only you can answer it. You can also [write to a worker directly](docs/leads.md#work-with-a-worker-directly). The lead then gets a copy, and its own messages to that worker wait until the worker is released. Leads of different domains can send [mail](docs/leads.md) to each other.
 
 ### The board
 
@@ -254,21 +252,29 @@ Agents: read [docs/agent-setup.md](docs/agent-setup.md) before you run a command
 **By hand.** Run these commands:
 
 ```bash
-git clone https://github.com/wangyifan/orc-beta.git
-cd orc                    # orc runs from this directory later, so do not move it
+git clone https://github.com/wangyifan/orc-beta.git ~/orc
+cd ~/orc
 make build
-npm link                  # puts `orc` on PATH
-orc init                  # writes the config and the first lead into ~/.orc
-orc service install       # two systemd user services, or two LaunchAgents on macOS
-loginctl enable-linger    # only Linux: start them at boot, and keep them when you log out
+npm link
+orc init
+orc service install
 orc lead start orc-config
 ```
 
-On a Linux without systemd, run `orc daemon` and `orc web` in two terminals in place of the two lines with `service` and `loginctl`.
+| Command | What it does |
+|---|---|
+| `git clone` | orc runs from `~/orc` later, so do not move this directory. |
+| `npm link` | Puts `orc` on PATH |
+| `orc init` | Writes the config and the first lead into `~/.orc`. It changes no file that is there. |
+| `orc service install` | Starts the daemon and the page as two systemd user services, or as two LaunchAgents on macOS. On a Linux without systemd, run `orc daemon` and `orc web` in two terminals in its place. |
 
-`orc init` changes no file that is there. The lead that you start is `orc-assistant`: it creates all other leads. Commands call it `orc-config`. Go on with [step 4](#4-talk-to-orc-assistant).
+On Linux with systemd, also run `loginctl enable-linger`. The services then start at boot, and run on when you log out.
+
+The lead that you start is `orc-assistant`: it creates all other leads. Commands call it `orc-config`. Go on with [step 4](#4-talk-to-orc-assistant).
 
 **Update.** Run `make beta-update` in the directory of orc (since `v0.6.0`). It gets the new version, builds it, and restarts the services and the leads. An older version and an installation from an archive have [another way](docs/runbook.md#update-orc). `make status` shows what runs, and `make help` lists all targets.
+
+**Remove.** Follow the steps in [Remove orc](docs/agent-setup.md#remove-orc). Commit or merge the work of your workers first.
 
 ### First lead and first task
 
@@ -276,8 +282,8 @@ On a Linux without systemd, run `orc daemon` and `orc web` in two terminals in p
 
 [Step 4](#4-talk-to-orc-assistant) of the installation creates your first lead. This happens on the way:
 
-1. At the first start of a lead, Claude Code asks if you trust its directory. Answer in the chat, for `orc-assistant` and later for the new lead.
-2. The repo needs a commit and a branch `main` or `master`, or a remote with a default branch. `orc-assistant` looks at the repo and proposes a name, a goal, the checks and the number of workers. Claude Code can ask you before it reads the repo.
+1. At the first start of a lead, Claude Code asks if you trust its directory. Answer in the chat, for `orc-assistant` and later for the new lead. After that, Claude Code can also ask "Make auto mode your default permission mode?". This is a question of Claude Code and not of orc, and orc works with both answers.
+2. A domain needs at least one git repo, also for work without code: if you have none, `orc-assistant` helps you to make it. The repo needs a commit and a branch `main` or `master`, or a remote with a default branch. `orc-assistant` looks at the repo and proposes a name, a goal, the checks and the number of workers. Claude Code can ask you before it reads the repo.
 3. Correct what is wrong in the chat before you press "Approve". Then "Start" is below "Next steps".
 4. Select the new lead, and tell it what you want, for example: "Let a worker add a test for the login. Report when it is done."
 5. The worker shows below the lead. For a new repo, it asks about trust one time too.
@@ -287,13 +293,13 @@ Tell `orc-assistant` also about each later change, for example "the shop lead ma
 
 **Without `orc-assistant`**, you write the YAML yourself: [Add a domain by hand](docs/config.md#add-a-domain-by-hand). **Without the browser**, the same works with commands:
 
-```bash
-orc approve shop/lead      # shows the question about trust
-orc approve shop/lead 2    # selects the answer with this number
-orc send shop/lead "Let a worker add a test for the login. Report when it is done."
-orc ls                     # all sessions and their status
-orc read shop/lead         # the last answer
-```
+| Command | What it does |
+|---|---|
+| `orc approve shop/lead` | Shows the question about trust |
+| `orc approve shop/lead 2` | Selects the answer with this number |
+| `orc send shop/lead "Let a worker add a test for the login."` | Gives the lead a task |
+| `orc ls` | Lists all sessions and their status |
+| `orc read shop/lead` | Prints the last answer |
 
 > [!WARNING]
 > **A new installation has no login.** Each program and each user of this computer can open the page and control your agents, and so your user account. Other computers and other websites cannot.
@@ -304,7 +310,7 @@ orc read shop/lead         # the last answer
 
 orc works only with Claude Code, for one user on one machine with Linux or macOS. It has no version for Windows, runs no agents on other hosts, and has no accounts for a team. It does not open pull requests by itself.
 
-orc is not a sandbox. An agent runs as your user, with the permission rules of Claude Code. The limits between projects and roles stop mistakes, not an agent that wants to get around them.
+orc is not a sandbox. An agent runs as your user, with the permission rules of Claude Code. The limits between domains and roles stop mistakes, not an agent that wants to get around them.
 
 ## Docs
 
@@ -320,16 +326,17 @@ orc is not a sandbox. An agent runs as your user, with the permission rules of C
 | [Personas and memory](docs/personas-and-memory.md) | What an agent knows at its start, who can write which facts |
 | [Status and pings](docs/status-and-pings.md) | What each status means, and Slack messages |
 | [Development](docs/development.md) | The modules, and what to look at when Claude Code changes |
+| [Contributing](CONTRIBUTING.md) | How to report a problem, propose a change, or [report a security problem](SECURITY.md) in private |
 
 `orc --help` lists all commands.
 
 ## Developing
 
 ```bash
-make -j3 --output-sync test build    # type check, offline unit tests, compile src/ to dist/
+make -j3 --output-sync test build
 ```
 
-The tests use a fake tmux and need no login. [Development](docs/development.md) has a map of the code, the rule for commit messages and the steps of a release.
+This checks the types, runs the unit tests, and compiles `src/` to `dist/`. The tests use a fake tmux and need no login. [Development](docs/development.md) has a map of the code, the rule for commit messages and the steps of a release.
 
 ## License
 

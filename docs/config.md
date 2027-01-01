@@ -1,6 +1,6 @@
 # Config
 
-`orc` reads `~/.orc`. Set `ORC_HOME` to use another directory.
+`orc` reads `~/.orc`. Set `ORC_HOME` to use another directory. A domain is one area of your work with its own lead, such as a product with several repos or your infrastructure.
 
 | File | Required keys | Optional keys |
 |---|---|---|
@@ -22,11 +22,11 @@ The name of a domain or a repo has lowercase letters, digits, `-` and `_`, and s
 
 ## Changes with a draft
 
-The lead of the domain `orc-config` writes the config and the personas for you, and sets up the lead of a new project. The page shows it as `orc-assistant`. Say in its chat what you want. It writes a draft, and only you can make it live. No agent can edit the live files with its tools.
+The lead of the domain `orc-config` writes the config and the personas for you, and sets up the lead of a new domain. The page shows it as `orc-assistant`. Say in its chat what you want. It writes a draft, and only you can make it live. No agent can edit the live files with its tools.
 
 `orc init` creates this domain, also on a computer that has orc without it. Then run `orc lead start orc-config`. Its repo is the directory of orc, so that the lead can read these docs. If you move that directory, change the path in `~/.orc/domains/orc-config.yaml`. The name `orc-config` is fixed. The [display name](#display-name) is yours to change.
 
-- Write to it as to each lead, for example "add a lead for ~/projects/shop" or "the web lead may run 3 workers". For a new project, it looks at the repo, proposes the name, the goal, the checks and the number of workers, tries the checks in a temporary clone and writes the persona. Then it says which buttons start the new lead.
+- Write to it as to each lead, for example "add a lead for ~/projects/shop" or "the web lead may run 3 workers". For a new domain, it looks at the repo, proposes the name, the goal, the checks and the number of workers, tries the checks in a temporary clone and writes the persona. Then it says which buttons start the new lead.
 - Claude Code can ask you before this lead reads a repo that is in no domain yet.
 - Its answer has the diff. A "yes" in the chat approves nothing: use ["Approve" on the page](web-ui.md#changes-of-the-config) or `orc config approve`.
 - It works only when you or another lead ask for something. The rules for all leads and workers (`personas/base-*.md` in this repo) are not its work.
@@ -90,7 +90,7 @@ goal: "Build and maintain the online shop."
 
 Keep the quotes around the goal: without them, a `:` in the text is an error. Then run `orc config check` and `orc lead start shop`. The files in [`examples/`](../examples) show all other keys.
 
-The repo needs a commit and a default branch: `origin/HEAD`, or a branch `main` or `master`. Workers need a name and an address in git, or they cannot commit.
+A domain needs at least one repo, also for work without code, because its files must have a place. `git init -b main ~/projects/ads` makes a new one, and `git -C ~/projects/ads commit --allow-empty -m "Start the repo"` its first commit. Each repo needs a commit and a default branch: `origin/HEAD`, or a branch `main` or `master`. Workers need a name and an address in git, or they cannot commit.
 
 ## Display name
 

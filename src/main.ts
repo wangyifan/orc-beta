@@ -38,7 +38,7 @@ export async function main(argv: string[], io: Io, commands: Command[] = COMMAND
     }
     const all = loadConfig(home);
     const config = io.env.ORC_DOMAIN ? limitToDomain(all, io.env.ORC_DOMAIN) : all;
-    if (!command.run) throw new OrcError(`"${name}" is not implemented yet (${command.issue})`);
+    if (!command.run) throw new OrcError(`"${name}" is not implemented yet`);
     await command.run(args, { config, tmux: new Tmux(), env: io.env, print: io.out, warn: (line) => io.err(`warning: ${line}`) });
     return 0;
   } catch (error) {
@@ -59,17 +59,15 @@ function usage(command: Command): string {
   return `${command.name} ${command.args}`.trimEnd();
 }
 
-function help(commands: Command[]): string {
+function help(all: Command[]): string {
+  const commands = all.filter((command) => command.run || command.early);
   const width = Math.max(...commands.map((command) => usage(command).length));
-  const lines = commands.map((command) => {
-    const pending = command.run || command.early ? "" : ` [${command.issue}]`;
-    return `  ${usage(command).padEnd(width)}  ${command.summary}${pending}`;
-  });
+  const lines = commands.map((command) => `  ${usage(command).padEnd(width)}  ${command.summary}`);
   return [
     "usage: orc <command> [args]",
     "       orc --version",
     "",
-    "commands ([HAR-nn] = not implemented yet):",
+    "commands:",
     ...lines,
     "",
     "Config: ~/.orc (set ORC_HOME to use another directory)",

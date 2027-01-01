@@ -51,8 +51,10 @@ A lead proposes a fact for all domains with `orc propose <file>`, and you decide
 
 ```bash
 orc proposals ls
-orc proposals approve web-use-utc     # or reject
+orc proposals approve web-use-utc
 ```
+
+`orc proposals reject web-use-utc` refuses it.
 
 On the page, select "1 memory proposal" below the leads. An approved fact is in the index of each session after its next start.
 
