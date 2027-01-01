@@ -2446,6 +2446,7 @@ tr:last-child td {
 }
 
 .screen {
+  position: relative;
   flex: 1;
   min-height: 0;
   /* The scrollbar of xterm.js has a high "z-index". It must stay below what floats over the page. */
@@ -2453,6 +2454,17 @@ tr:last-child td {
   margin: var(--s3) var(--s2) var(--s2) var(--s4);
   /* A finger scrolls the terminal, not the page. */
   touch-action: pinch-zoom;
+}
+
+/* The history of tmux, above the live terminal. Without "display: none", because xterm.js must measure it. */
+.past {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.past.open {
+  visibility: visible;
 }
 
 .keys {

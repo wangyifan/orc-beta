@@ -19,7 +19,7 @@ import { putMessage, readMessages, removeMessage } from "../src/mailbox.ts";
 import { runNew } from "../src/new.ts";
 import { runLs } from "../src/sessions.ts";
 import { type Activity, sessionFiles, updateActivity } from "../src/state.ts";
-import type { ConfigDraftView, ConfigNews, HandoffView, Overview, SessionView } from "../src/web/api.ts";
+import type { ConfigDraftView, ConfigNews, HandoffView, Overview, RowsView, SessionView } from "../src/web/api.ts";
 import { findAsset } from "../src/web/assets.ts";
 import { isLoggedIn, loginCookie, readToken } from "../src/web/auth.ts";
 import type { Avatars } from "../src/web/avatar.ts";
@@ -1038,21 +1038,34 @@ test("the terminal is a tmux client, and the worker belongs to the user after th
   assert.ok(readControl(f.home, "web", "t"));
 });
 
-test("the browser gets the history of tmux above the screen", async () => {
-  f.tmux.openTerminal = async () => new FakeTerminal();
-  const first = async (history: () => Promise<string>) => {
-    f.tmux.captureHistory = history;
-    const socket = openTerminal("session=web/lead&cols=80&rows=3");
-    const [data] = await once(socket, "message");
-    socket.close();
-    return String(data);
+test("the page gets the rows of tmux, and then only those that it does not have", async () => {
+  let history = Array.from({ length: 30 }, (_, i) => `row ${i}`);
+  f.tmux.captureRows = async (domain, name, limit) => {
+    assert.deepEqual([domain, name], ["web", "lead"]);
+    return { size: history.length, rows: [...history.slice(-limit), "screen"] };
   };
-  assert.equal(await first(async () => "line 1\nline 2\n"), "line 1\r\nline 2\r\n\x1b[0m\r\n\r\nscreen ✓");
-  assert.equal(await first(async () => ""), "screen ✓");
-  assert.deepEqual(log, []);
-  // The terminal works without its history.
-  assert.equal(await first(() => Promise.reject(new Error("no pane"))), "screen ✓");
-  assert.deepEqual(log.splice(0), ["error: history of web/lead: no pane"]);
+  const read = async (known: Partial<RowsView> = {}) => {
+    const query = new URLSearchParams({ session: "web/lead", size: String(known.size ?? 0), mark: known.mark ?? "" });
+    return (await (await get(`/api/rows?${query}`)).json()) as RowsView;
+  };
+  const first = await read();
+  assert.deepEqual([first.from, first.rows, first.size], [0, [...history, "screen"], 30]);
+  history.push("new");
+  const second = await read(first);
+  assert.deepEqual([second.from, second.rows, second.size], [30, ["new", "screen"], 31]);
+  // tmux has removed an old row, or has another width.
+  history = history.slice(1).concat("newer");
+  assert.equal((await read(second)).from, 0);
+
+  // The first row of a long history moves only after each 1,000 rows.
+  history = Array.from({ length: 7_200 }, (_, i) => `row ${i}`);
+  const long = await read();
+  assert.deepEqual([long.size, long.rows[0], long.rows.length], [4_200, "row 3000", 4_201]);
+  history.push("new");
+  assert.deepEqual((await read(long)).rows, ["new", "screen"]);
+
+  assert.equal((await get("/api/rows?session=web/lead", {})).status, 401);
+  assert.equal((await get("/api/rows?session=web/none")).status, 400);
 });
 
 test("a stop of the server disconnects the terminals and leaves the sessions", async () => {

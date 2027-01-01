@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bytesOf, chatActionOf, isStopKey, type Key, listActionOf } from "../src/browser/keys.ts";
+import { bytesOf, chatActionOf, isStopKey, type Key, listActionOf, pageOf } from "../src/browser/keys.ts";
 
 const ENTER: Key = { type: "keydown", key: "Enter", keyCode: 13, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, isComposing: false };
 const SHIFT_ENTER: Key = { ...ENTER, shiftKey: true };
@@ -29,6 +29,13 @@ test("Shift+Enter belongs to the input method while a composition is open", () =
   assert.equal(bytesOf({ ...SHIFT_ENTER, keyCode: 229, isComposing: true }), undefined);
   assert.equal(bytesOf({ ...SHIFT_ENTER, isComposing: true }), undefined);
   assert.equal(bytesOf({ ...SHIFT_ENTER, keyCode: 229 }), undefined, "Safari, after the end of the composition");
+});
+
+test("only Shift with Page Up or Page Down scrolls the terminal", () => {
+  const up = { ...SHIFT_ENTER, key: "PageUp", keyCode: 33 };
+  assert.deepEqual([pageOf(up), pageOf({ ...up, key: "PageDown" }), pageOf({ ...up, type: "keyup" }), pageOf(SHIFT_ENTER)], [-1, 1, undefined, undefined]);
+  for (const modifier of ["ctrlKey", "altKey", "metaKey"]) assert.equal(pageOf({ ...up, [modifier]: true }), undefined, modifier);
+  assert.equal(pageOf({ ...up, shiftKey: false }), undefined);
 });
 
 const CHAT_ENTER = { ...ENTER, repeat: false };

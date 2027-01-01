@@ -38,18 +38,6 @@ export function takeControl(home: string, domain: string, session: string, spoke
   else if (Date.now() - present.seen >= RENEW_MS) utimesSync(control, new Date(), new Date());
 }
 
-/**
- * What xterm.js sends without a key: answers to queries of tmux (CSI c, n, R, t and $y, OSC, DCS), focus events
- * (CSI I and O) and mouse reports (CSI <). An unknown sequence counts as typed, so that the lead waits in case of doubt.
- * Shift+F3 sends the same text as the answer for a cursor in the first row, so it does not count as typed.
- */
-const AUTOMATIC = /^(\x1b\[([?>]?[\d;]*([cnRt]|\$y)|[IO]|<[\d;]+[Mm])|\x1b[\]P][^\x07\x1b]*(\x07|\x1b\\))+$/;
-
-/** True if the input of a web terminal is a key or a paste of the user. */
-export function isTyped(input: string): boolean {
-  return input !== "" && !AUTOMATIC.test(input);
-}
-
 const SUMMARY_REQUEST = `The user gave you instructions and has now handed this session back to your lead.
 Write the summary block for the lead. Say what the user asked for, what you changed because of it, and what is open.
 If a message of the lead conflicts with an instruction of the user, follow the user and say so.`;

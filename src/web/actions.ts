@@ -20,9 +20,10 @@ import { cleanText, sendPrompt } from "../send.ts";
 import { findSession, runRm } from "../sessions.ts";
 import { LEAD } from "../state.ts";
 import { addFiles } from "../uploads.ts";
-import type { BoardView, ChatQuote, ConfigDraftView, DiffView, HandoffView, MailView, ProposalView } from "./api.ts";
+import type { BoardView, ChatQuote, ConfigDraftView, DiffView, HandoffView, MailView, ProposalView, RowsView } from "./api.ts";
 import { saveOrder } from "./order.ts";
 import { addQuotes, isQuote } from "./quotes.ts";
+import { readRows } from "./rows.ts";
 
 type Input = Record<string, unknown>;
 
@@ -94,6 +95,8 @@ export const QUERIES: Record<string, (context: Context, input: Input) => Promise
     if (!existsSync(state.directory)) throw new OrcError(`${domain}/${name} has no worktree yet`);
     return readDiff(repo, state.directory);
   },
+  rows: async (context, input): Promise<RowsView> =>
+    readRows(context, required(input, "session"), { size: Number(optional(input, "size")), mark: optional(input, "mark") ?? "" }),
   board: async ({ config }, input): Promise<BoardView> => {
     const { domain, name } = findBoard(config, `${required(input, "domain")}/${required(input, "board")}`);
     return { posts: readPosts(boardFile(config.home, domain, name)).posts.map(({ time, from, text }) => ({ time, from, text })) };

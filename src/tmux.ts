@@ -86,14 +86,16 @@ export class Tmux {
     while (pid > 0 && isRunning(pid) && Date.now() < deadline) await sleep(50);
   }
 
-  /** Returns the lines that have left the screen of a session, with style escape sequences. */
-  async captureHistory(domain: string, session: string): Promise<string> {
+  /**
+   * Returns the newest rows of the history and all rows of the screen, with style escape sequences. tmux does not run the
+   * program of the session between the two commands, so the rows belong together. `size` is the length of the whole history.
+   */
+  async captureRows(domain: string, session: string, limit: number): Promise<{ size: number; rows: string[] }> {
     const target = ["-t", paneOf(session)];
     const size = ["display-message", "-p", ...target, "#{history_size}", ";"];
-    const output = await this.run(domain, [...size, "capture-pane", "-e", "-p", "-S", "-", "-E", "-1", ...target]);
-    const end = output.indexOf("\n") + 1;
-    // Without a history, tmux returns the first line of the screen.
-    return Number(output.slice(0, end)) > 0 ? output.slice(end) : "";
+    const output = await this.run(domain, [...size, "capture-pane", "-e", "-p", "-S", `-${limit}`, ...target]);
+    const [first, ...rows] = output.replace(/\n$/, "").split("\n");
+    return { size: Number(first), rows };
   }
 
   /** Returns the visible screen of a session, with style escape sequences. */

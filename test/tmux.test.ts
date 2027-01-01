@@ -18,11 +18,11 @@ test("run uses the socket of the domain and passes stdin", async () => {
   assert.deepEqual(calls, [{ args: ["-L", "orc-web", "load-buffer", "-"], options: { input: "text" } }]);
 });
 
-test("captureHistory returns only lines that have left the screen", async () => {
-  const history = (stdout: string) => fake({ stdout }).tmux.captureHistory("web", "lead");
-  assert.equal(await history("2\nline 1\n\n"), "line 1\n\n");
-  // tmux then returns the first line of the screen.
-  assert.equal(await history("0\nline 1\n"), "");
+test("captureRows returns the length of the history, and the rows of the history and the screen", async () => {
+  const { tmux, calls } = fake({ stdout: "2\nline 1\n\nscreen\n\n" });
+  assert.deepEqual(await tmux.captureRows("web", "lead", 100), { size: 2, rows: ["line 1", "", "screen", ""] });
+  // One call of tmux, so that no output comes between the two.
+  assert.deepEqual(calls.map(({ args }) => args.slice(2).join(" ")), ["display-message -p -t =lead: #{history_size} ; capture-pane -e -p -S -100 -t =lead:"]);
 });
 
 test("run reports the tmux error", async () => {

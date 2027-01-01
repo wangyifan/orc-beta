@@ -16,6 +16,12 @@ export function bytesOf({ type, key, keyCode, shiftKey, ctrlKey, altKey, metaKey
   return type === "keydown" ? NEW_LINE : "";
 }
 
+/** Returns the direction for Shift+Page Up and Shift+Page Down, which scroll the terminal. */
+export function pageOf({ type, key, shiftKey, ctrlKey, altKey, metaKey }: Key): -1 | 1 | undefined {
+  if (type !== "keydown" || !shiftKey || ctrlKey || altKey || metaKey) return undefined;
+  return key === "PageUp" ? -1 : key === "PageDown" ? 1 : undefined;
+}
+
 /**
  * True for the press of Escape that stops the turn. Whoever has used the key before has called `preventDefault`: a menu,
  * a drag or a preview. In an input method, Escape ends the composition. A held key counts one time, also if its first

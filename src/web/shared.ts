@@ -1,4 +1,4 @@
-/** What the page and the server share: the order of the leads, and the draft of the config. */
+/** What the page and the server share: the order of the leads, the draft of the config, and the terminal. */
 
 /** Puts the items into the order of the names. An item without its name there comes at the end, as before. */
 export function arrange<T extends { name: string }>(items: T[], names: string[]): T[] {
@@ -30,3 +30,18 @@ export function visible(text: string): string {
 function escape(character: string): string {
   return `\\u{${character.codePointAt(0)?.toString(16)}}`;
 }
+
+/**
+ * What xterm.js sends without a key: answers to queries of tmux (CSI c, n, R, t and $y, OSC, DCS), focus events
+ * (CSI I and O) and mouse reports (CSI <). An unknown sequence counts as typed, so that the lead waits in case of doubt.
+ * Shift+F3 sends the same text as the answer for a cursor in the first row, so it does not count as typed.
+ */
+const AUTOMATIC = /^(\x1b\[([?>]?[\d;]*([cnRt]|\$y)|[IO]|<[\d;]+[Mm])|\x1b[\]P][^\x07\x1b]*(\x07|\x1b\\))+$/;
+
+/** True if the input of a web terminal is a key or a paste of the user. */
+export function isTyped(input: string): boolean {
+  return input !== "" && !AUTOMATIC.test(input);
+}
+
+/** The page shows at most so many rows of the history of tmux, which itself keeps 2,000 by default. */
+export const MAX_HISTORY_ROWS = 5_000;

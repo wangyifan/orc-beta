@@ -234,6 +234,18 @@ export interface EventRow {
 /** What the terminal page sends. The answer is the output of tmux as plain text. */
 export type TerminalInput = { input: string; cols?: undefined; rows?: undefined } | { cols: number; rows: number; input?: undefined };
 
+/** What tmux has of a session: the rows of its history, and then those of its screen. */
+export interface RowsView {
+  /** The first row in `rows`. The rows before it are the same as in the last answer, which the request names. */
+  from: number;
+  /** Each row starts with the style of the one before it, so it does not need that one. */
+  rows: string[];
+  /** The number of rows of the history. They change only if the history loses rows, or if the size of the window changes. */
+  size: number;
+  /** Stands for the content of the history. The page sends it back with `size`. */
+  mark: string;
+}
+
 /** The changes of a worker against the default branch. */
 export interface DiffView {
   base: string;

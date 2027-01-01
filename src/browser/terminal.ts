@@ -1,11 +1,13 @@
 import type { FitAddon } from "@xterm/addon-fit";
 import type { ILink, Terminal } from "@xterm/xterm";
 import type { SessionView, TerminalInput } from "../web/api.ts";
+import { isTyped, MAX_HISTORY_ROWS } from "../web/shared.ts";
 import { button } from "./client.ts";
 import { hasTerminal, shouldConnect } from "./connect.ts";
 import { h } from "./dom.ts";
-import { bytesOf } from "./keys.ts";
+import { bytesOf, pageOf } from "./keys.ts";
 import { findLinks, OTHER, type Row } from "./links.ts";
+import { Past } from "./past.ts";
 import type { Tab } from "./session.ts";
 import { needsUser } from "./status.ts";
 
@@ -49,6 +51,7 @@ export class TerminalTab implements Tab {
   private readonly question: HTMLElement;
   private readonly observer = new ResizeObserver(() => this.fit?.fit());
   private terminal: Terminal | undefined;
+  private past: Past | undefined;
   private fit: FitAddon | undefined;
   private socket: WebSocket | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -90,6 +93,7 @@ export class TerminalTab implements Tab {
     clearTimeout(this.timer);
     this.observer.disconnect();
     this.socket?.close();
+    this.past?.dispose();
     this.terminal?.dispose();
   }
 
@@ -106,45 +110,68 @@ export class TerminalTab implements Tab {
     const fonts = Promise.allSettled(FACES.map((face) => document.fonts.load(`${face} ${fontSize}px ${fontFamily}`)));
     const isLate = await Promise.race([fonts.then(() => false), new Promise<true>((resolve) => setTimeout(resolve, FONT_WAIT_MS, true))]);
     if (this.isClosed) return;
-    const terminal = new Terminal({
+    const options = {
       fontFamily,
       // Without a "lineHeight": one above 1 leaves gaps in the vertical lines of a box.
       fontSize,
-      scrollback: 5_000,
+      scrollback: MAX_HISTORY_ROWS,
       theme: { background, foreground, cursor: foreground, selectionBackground: style.getPropertyValue("--selection") },
-    });
+    };
+    const terminal = new Terminal(options);
     this.fit = new FitAddon();
     terminal.loadAddon(this.fit);
     terminal.open(this.screen);
     this.fit.fit();
-    terminal.onData((input) => this.send({ input }));
-    terminal.attachCustomKeyEventHandler((event) => {
+    const reader = new Terminal({ ...options, cols: terminal.cols, rows: terminal.rows });
+    const past = new Past(this.id, reader, terminal);
+    this.screen.append(past.element);
+    reader.open(past.element);
+    terminal.onData((input) => {
+      if (isTyped(input)) past.close();
+      this.send({ input });
+    });
+    const handleKey = (event: KeyboardEvent): boolean => {
+      const page = pageOf(event);
+      if (page !== undefined) {
+        event.preventDefault();
+        past.scrollPage(page);
+        return false;
+      }
       const bytes = bytesOf(event);
       if (bytes === undefined) return true;
       // xterm.js does not do this for a key that it does not handle. The browser would put a new line into its text field.
       event.preventDefault();
       if (bytes !== "") terminal.input(bytes);
       return false;
+    };
+    for (const each of [terminal, reader]) each.attachCustomKeyEventHandler(handleKey);
+    terminal.attachCustomWheelEventHandler((event) => {
+      if (terminal.modes.mouseTrackingMode !== "none") return true;
+      if (!event.ctrlKey) past.turnWheel(event);
+      // On the alternate screen, xterm.js would turn the wheel into arrow keys for Claude.
+      return false;
     });
-    // On the alternate screen of tmux, xterm.js would turn the wheel into arrow keys for Claude.
-    terminal.attachCustomWheelEventHandler(() => terminal.buffer.active.type === "normal" || terminal.modes.mouseTrackingMode !== "none");
     terminal.onResize(({ cols, rows }) => this.send({ cols, rows }));
     this.observer.observe(this.screen);
-    this.followFinger(terminal);
+    this.followFinger(terminal, past);
     this.openLinks(terminal);
+    this.openLinks(reader);
     this.terminal = terminal;
+    this.past = past;
     // The server says why a session that has exited has no terminal.
     if (this.status === "queued") this.follow();
     else this.connect();
-    if (isLate) void fonts.then(() => this.measureAgain(terminal));
+    if (isLate) void fonts.then(() => this.measureAgain(terminal, reader));
   }
 
-  private measureAgain(terminal: Terminal): void {
+  private measureAgain(...terminals: Terminal[]): void {
     if (this.isClosed) return;
-    // xterm.js measures only if the value changes.
-    const { fontFamily } = terminal.options;
-    terminal.options.fontFamily = "monospace";
-    terminal.options.fontFamily = fontFamily;
+    for (const { options } of terminals) {
+      // xterm.js measures only if the value changes.
+      const { fontFamily } = options;
+      options.fontFamily = "monospace";
+      options.fontFamily = fontFamily;
+    }
     this.fit?.fit();
   }
 
@@ -171,13 +198,13 @@ export class TerminalTab implements Tab {
   }
 
   /** xterm.js scrolls with a wheel, but not with a finger. */
-  private followFinger(terminal: Terminal): void {
+  private followFinger(terminal: Terminal, past: Past): void {
     let y = 0;
     const start = ({ touches }: TouchEvent) => (y = touches[0]?.clientY ?? y);
     const move = ({ touches }: TouchEvent) => {
       const height = this.screen.clientHeight / terminal.rows;
       const lines = Math.trunc((y - (touches[0]?.clientY ?? y)) / height);
-      terminal.scrollLines(lines);
+      if (lines !== 0) past.scrollLines(lines);
       y -= lines * height;
     };
     this.screen.addEventListener("touchstart", start, { passive: true });
@@ -196,6 +223,8 @@ export class TerminalTab implements Tab {
     this.socket = socket;
     socket.onopen = () => {
       terminal.reset();
+      // This screen has no scrollback. `Past` has the rows that leave it, because those from the live output are not complete.
+      terminal.write("\x1b[?1049h");
       // On a phone, the focus would open the keyboard over half of the screen.
       if (matchMedia("(hover: hover)").matches) terminal.focus();
     };
