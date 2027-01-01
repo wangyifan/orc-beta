@@ -12,6 +12,7 @@ import type { ActionResult, ErrorResult, Sound, UploadResult } from "./api.ts";
 import { findAsset, sendAsset, sendUpload, showProblem } from "./assets.ts";
 import { isLoggedIn } from "./auth.ts";
 import { Avatars } from "./avatar.ts";
+import { Builds } from "./build.ts";
 import { MAX_FILE_BYTES } from "./filetype.ts";
 import { Live, updatePages } from "./live.ts";
 import type { Login } from "./login.ts";
@@ -50,6 +51,7 @@ export interface WebServer {
 export function createWebServer({ home, web, login, tmux, env, account, log }: WebOptions): WebServer {
   const makeContext = () => ({ config: loadConfig(home), tmux, env });
   const avatars = new Avatars(log);
+  const builds = new Builds();
   const live = new Live(makeContext, avatars, web, account);
   const terminals = new Terminals(makeContext, log);
   const soundProblems = new Map<Sound, string | undefined>();
@@ -81,14 +83,18 @@ export function createWebServer({ home, web, login, tmux, env, account, log }: W
 
     if (method === "GET") {
       const asset = findAsset(path);
-      if (asset) return sendAsset(request, response, asset, path === "/login" ? (html) => showProblem(html, searchParams) : undefined);
+      if (asset) {
+        const changes: Record<string, (html: string) => string> = { "/": (html) => builds.mark(html), "/login": (html) => showProblem(html, searchParams) };
+        return sendAsset(request, response, asset, changes[path]);
+      }
       if (path.startsWith("/files/")) {
         const upload = findRequested(path);
         return upload === undefined ? sendError(response, 404, "not found") : sendUpload(response, upload);
       }
       if (path === "/api/events") {
-        const [chat, open] = ["session", "open"].map((name) => searchParams.get(name) ?? undefined);
-        return live.add(response, { chat, open, limit: searchParams.has("all") ? Infinity : undefined });
+        const [chat, open, own] = ["session", "open", "build"].map((name) => searchParams.get(name) ?? undefined);
+        const build = own === undefined ? undefined : () => builds.compare(own);
+        return live.add(response, { chat, open, build, limit: searchParams.has("all") ? Infinity : undefined });
       }
     }
     if (method === "GET" && path === "/api/sound") return sendSound(response, searchParams.get("name"));

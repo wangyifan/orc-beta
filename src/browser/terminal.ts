@@ -18,6 +18,8 @@ const NARROW_PX = 700;
 const NARROW_FONT_PX = 11;
 /** A character of Hack is 0.602 em wide, so a cell is 8 px wide, as in Warp. */
 const FONT_PX = 13.29;
+/** The history loads so long after the first output, when the screen is complete. */
+const PREPARE_MS = 100;
 /** The terminal opens without its font after this time. */
 const FONT_WAIT_MS = 1_000;
 const FACES = ["", "bold", "italic", "italic bold"];
@@ -55,6 +57,7 @@ export class TerminalTab implements Tab {
   private fit: FitAddon | undefined;
   private socket: WebSocket | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private prepareTimer: ReturnType<typeof setTimeout> | undefined;
   private isClosed = false;
   private status: SessionView["status"] | undefined;
   /** The status at the last try to connect, or the last one without a terminal. */
@@ -91,6 +94,7 @@ export class TerminalTab implements Tab {
   close(): void {
     this.isClosed = true;
     clearTimeout(this.timer);
+    clearTimeout(this.prepareTimer);
     this.observer.disconnect();
     this.socket?.close();
     this.past?.dispose();
@@ -228,7 +232,10 @@ export class TerminalTab implements Tab {
       // On a phone, the focus would open the keyboard over half of the screen.
       if (matchMedia("(hover: hover)").matches) terminal.focus();
     };
-    socket.onmessage = ({ data }) => terminal.write(data);
+    socket.onmessage = ({ data }) => {
+      terminal.write(data);
+      this.prepareTimer ??= setTimeout(() => this.past?.prepare(), PREPARE_MS);
+    };
     socket.onclose = ({ code, reason }) => {
       this.socket = undefined;
       if (this.isClosed) return;

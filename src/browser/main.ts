@@ -1,6 +1,7 @@
-import type { ChatUpdate, ConfigNews, ContextView, Overview, UsageView } from "../web/api.ts";
+import type { BuildState, ChatUpdate, ConfigNews, ContextView, Overview, UsageView } from "../web/api.ts";
 import { Bell } from "./bell.ts";
-import { closeMenus, closeMenusWithKey } from "./client.ts";
+import { buildLine } from "./build-line.ts";
+import { button, closeMenus, closeMenusWithKey } from "./client.ts";
 import { h, updateAges } from "./dom.ts";
 import { homePage, mailPage, proposalsPage, type View } from "./pages.ts";
 import { noteResults } from "./results.ts";
@@ -16,7 +17,13 @@ const bell = new Bell(() => document.hidden && (bell.isOnDuty ? connect() : paus
 const sidebar = new Sidebar(new ThemeButton().element, bell.element);
 const main = h("main");
 const problem = h("div", { class: "problem", role: "alert", hidden: true });
-document.body.prepend(problem, sidebar.element, main);
+/** Says that the page and the server are not from the same build. */
+const build = h("div", { class: "build", role: "status", hidden: true });
+document.body.prepend(h("div", { class: "lines" }, problem, build), sidebar.element, main);
+/** The hash of the files of this page, which the server has written into it. */
+const ownBuild = document.querySelector<HTMLMetaElement>('meta[name="build"]')?.content ?? "";
+/** True if this page has met a server that compares the two. */
+let hadAnswer = ownBuild !== "";
 
 let view: View = homePage();
 let overview: Overview | undefined;
@@ -85,15 +92,31 @@ function showProblem(text: string): void {
   problem.hidden = text === "";
 }
 
+function showBuild(state: BuildState | undefined): void {
+  const line = buildLine(hadAnswer, state);
+  const text = h("p", {}, line?.text, ...(line?.command === undefined ? [] : [h("code", {}, line.command), "."]));
+  // The page never does this by itself: a text that is not sent is only in the memory of the page.
+  build.replaceChildren(text, ...(line?.canReload ? [button("Reload", () => location.reload(), { class: "primary" })] : []));
+  build.hidden = line === undefined;
+}
+
 /** One connection brings everything. The browser connects again by itself, for example after a restart of `orc web`. */
 function connect(): void {
   events?.close();
   const { chat } = view;
   const open = openSession();
-  const query = new URLSearchParams({ ...(open !== undefined && { open }), ...(chat && { session: chat.session, ...(chat.all && { all: "" }) }) });
+  const query = new URLSearchParams({ build: ownBuild, ...(open !== undefined && { open }), ...(chat && { session: chat.session, ...(chat.all && { all: "" }) }) });
   events = new EventSource(`/api/events?${query}`);
+  let isCompared = false;
+  // Also after a restart of the server, when the browser connects again by itself.
+  events.onopen = () => (isCompared = false);
+  events.addEventListener("build", ({ data }) => {
+    isCompared = hadAnswer = true;
+    showBuild(JSON.parse(data) as BuildState);
+  });
   events.addEventListener("chat", ({ data }) => chat?.receive(JSON.parse(data) as ChatUpdate));
   events.addEventListener("overview", ({ data }) => {
+    if (!isCompared) showBuild(undefined);
     overview = JSON.parse(data) as Overview;
     bell.update(overview);
     if (isWaiting) openView(true);

@@ -27,6 +27,8 @@ export interface Activity {
    * state. A task can have ended since then, see runningTasks().
    */
   backgroundTaskIds?: string[] | undefined;
+  /** True if a prompt that waited has begun this turn directly after the one before it. Absent after the next hook. */
+  fromQueue?: boolean | undefined;
 }
 
 /** What a session answered at the end of its last turn. */
@@ -187,11 +189,11 @@ export function resultOf({ status, changed, message, result }: SessionState): Re
 export function updateActivity(file: string, activity: Activity, window?: ContextWindow): SessionState | undefined {
   const old = readState(file);
   const changed = old.status !== activity.status || old.reason !== activity.reason;
-  const { status, reason, tool, message, backgroundTaskIds } = activity;
+  const { status, reason, tool, message, backgroundTaskIds, fromQueue } = activity;
   const now = new Date().toISOString();
   // Claude can end a second turn without a hook at its start. So "done" is a new result each time.
   const result = status === "done" ? { time: now, message } : status === "working" ? undefined : resultOf(old);
-  const state = { ...old, status, reason, tool, message, backgroundTaskIds, changed: changed ? now : old.changed, result, window: window ?? old.window };
+  const state = { ...old, status, reason, tool, message, backgroundTaskIds, fromQueue, changed: changed ? now : old.changed, result, window: window ?? old.window };
   // `orc rm` can remove the session at any time. Do not bring its state back.
   if (!existsSync(file)) return undefined;
   writeState(file, state);

@@ -11,7 +11,7 @@ Claude Code hooks write the status of each session. An open question on the scre
 | `waiting (input)` | Claude or Claude Code asks a question, for example if you trust the folder. `orc approve <session>` shows it. |
 | `waiting (error)` | An API error stopped the turn. |
 | `waiting (idle)` | The session waits for a prompt, for example after an interrupt. |
-| `done` | The turn is complete. |
+| `done` | The turn is complete. If a message waited for its end, the next turn begins at once, and the status stays `working`. |
 | `running` | orc did not create this tmux session, so it knows no more about it. |
 | `exited` | Claude does not run any more, or it has been [in the background](tasks.md#a-worker-in-the-background) for some seconds. Use `orc resume` or `orc rm`. |
 

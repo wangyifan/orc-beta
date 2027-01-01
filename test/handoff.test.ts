@@ -100,7 +100,7 @@ test("after new, nobody sees the old conversation as the present one", async () 
   const read = () => reader.read(f.env, readState(files().state), filesDirectory(f.home, "web", "lead"));
   assert.equal(read()?.rows.length, 2);
   await f.run(runLead, "new", "web", "--no-handoff");
-  assert.deepEqual(read(), { reset: true, earlier: 0, rows: [] });
+  assert.deepEqual(read(), { reset: true, earlier: 0, rows: [], queued: [] });
   await assert.rejects(f.run(runRead, "web/lead"), /web\/lead has no answer yet/);
   newConversation();
   assert.equal(await f.run(runRead, "web/lead"), "New answer.");

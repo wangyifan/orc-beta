@@ -2,8 +2,8 @@ import type { ActionResult, ChatQuote, ErrorResult, UploadResult } from "../web/
 import { h } from "./dom.ts";
 import { icon } from "./icons.ts";
 
-export async function query<T>(name: string, input: Record<string, string> = {}): Promise<T> {
-  return read<T>(await fetch(`/api/${name}?${new URLSearchParams(input)}`));
+export async function query<T>(name: string, input: Record<string, string> = {}, signal?: AbortSignal): Promise<T> {
+  return read<T>(await fetch(`/api/${name}?${new URLSearchParams(input)}`, { signal: signal ?? null }));
 }
 
 type Input = Record<string, string | string[] | ChatQuote[]>;
@@ -91,7 +91,11 @@ const notices = h("div", { class: "notices", role: "status" });
 document.body.append(notices);
 
 export function showNotice(content: string | Content, isError = false, time = NOTICE_MS): void {
-  if (content === "") return;
+  if (content !== "") addNotice(content, isError, time);
+}
+
+/** The same as `showNotice`, for a caller that removes the notice itself. */
+export function addNotice(content: string | Content, isError: boolean, time = NOTICE_MS): HTMLElement {
   const close = h("button", { type: "button", "aria-label": "Close" }, icon("close"));
   const notice = h("div", { class: isError ? "notice error" : "notice" }, h("p", {}, ...[content].flat()), close);
   close.onclick = () => notice.remove();
@@ -99,8 +103,9 @@ export function showNotice(content: string | Content, isError = false, time = NO
   for (const link of notice.querySelectorAll("a")) link.onclick = () => notice.remove();
   notices.append(notice);
   // An error stays until the user has read it.
-  if (isError) return;
+  if (isError) return notice;
   // Nor does a notice go away under the mouse.
   const end = () => (notice.matches(":hover, :focus-within") ? setTimeout(end, 1_000) : notice.remove());
   setTimeout(end, time);
+  return notice;
 }

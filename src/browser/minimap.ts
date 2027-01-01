@@ -132,8 +132,9 @@ export class Minimap {
       const { hold } = this;
       this.hold = undefined;
       strip.classList.remove("grabbed");
+      if (hold?.click !== undefined) this.scrollTo(hold.click);
       // The chat did not follow its end during the drag.
-      if (hold?.isAtEnd) this.scrollTo(this.scroller.scrollHeight);
+      else if (hold?.isAtEnd) this.scrollTo(this.scroller.scrollHeight);
     };
   }
 

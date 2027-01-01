@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { basename, extname, join } from "node:path";
 import { shownName } from "../uploads.ts";
@@ -38,6 +38,22 @@ const FILES: Record<string, string> = {
   "/vendor/addon-fit.js": "node_modules/@xterm/addon-fit/lib/addon-fit.mjs",
 };
 
+/** What can change how the page works, by its name: no fonts, no picture, and not the login page. */
+export function pageFiles(): [name: string, path: string][] {
+  const scripts = join(ROOT, "dist/browser");
+  const others = Object.entries(FILES).filter(([path]) => path !== "/login" && !/\.(woff2|svg)$/.test(path));
+  return [...listScripts(scripts).map((name): [string, string] => [`/app/${name}`, join(scripts, name)]), ...others.map(([path, file]): [string, string] => [path, join(ROOT, file)])];
+}
+
+/** `make clean` removes the directories while the server runs, and that must not end it. */
+export function listScripts(directory: string): string[] {
+  try {
+    return readdirSync(directory).filter((name) => /\.[jt]s$/.test(name));
+  } catch {
+    return [];
+  }
+}
+
 /** Returns the file for a URL path, or undefined. */
 export function findAsset(path: string): string | undefined {
   // The names are plain, so no path leads out of the directory.
@@ -52,9 +68,12 @@ export function sendAsset(request: IncomingMessage, response: ServerResponse, fi
   try {
     const { mtimeMs } = statSync(file);
     content = readFileSync(file);
-    if (change) content = Buffer.from(change(content.toString()));
-    // A change also changes the length. So the browser does not take the page that it has from before.
     tag = `"${Math.floor(mtimeMs)}-${content.length}"`;
+    if (change) {
+      content = Buffer.from(change(content.toString()));
+      // The file can be the same while the change is another one. The browser must not take the page that it has from before.
+      tag = `"${createHash("sha256").update(content).digest("base64url")}"`;
+    }
   } catch {
     response.writeHead(404).end("not found");
     return;

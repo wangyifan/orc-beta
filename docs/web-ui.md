@@ -43,36 +43,49 @@ web:
 - "Mail", "Replace leader" and "Stop leader" are in the "⋯" menu of the page of a lead. "Mail" shows the messages that wait for the lead, and has the button "Write mail". The same menu of a worker has "Remove worker", which is [`orc rm`](tasks.md). The page has no button to start a worker: ask the lead, or use [`orc new`](tasks.md).
 - "Replace leader" asks the lead for a handoff, shows it for you to edit, and starts the new lead with your text. When the handoff is ready, the page of the lead says so. If the file changes while you edit it, orc does not overwrite it: you have to look at the new version first.
 - The page of a worker has three tabs, and a fourth one if it has a board. It opens with the terminal, or with the chat if the worker is queued or has exited. A lead has no changes, but it has the tab "Board" if its domain has a board:
-  - **Chat** shows the transcript. You can send a prompt when the session is done with its turn. Add files with "+", or drop or paste them. See [Files in a prompt](#files-in-a-prompt). To refer to an earlier message, see [Quotes in a prompt](#quotes-in-a-prompt). To write to another lead from here, type "@": see [A message to another lead](#a-message-to-another-lead). While a turn runs, a word such as "Strolling..." stands above the right end of the text field. It changes every 10 seconds and says nothing about the work.
+  - **Chat** shows the transcript. You can send a prompt at any time, also [while a turn runs](#a-message-while-a-turn-runs). Add files with "+", or drop or paste them. See [Files in a prompt](#files-in-a-prompt). To refer to an earlier message, see [Quotes in a prompt](#quotes-in-a-prompt). To write to another lead from here, type "@": see [A message to another lead](#a-message-to-another-lead). While a turn runs, a word such as "Strolling..." stands above the right end of the text field. It changes every 10 seconds and says nothing about the work.
     A prompt goes to the end of the chat at once, with the word "Sending", until the transcript has it. You can write the next one in the meantime. After an error, the text and the files come back into the field, before what you have written since then. "Sent, but not in the conversation yet" stands there after 10 seconds. If the transcript still does not have the prompt when the turn is over, for example because one of your hooks blocked it, the text and the files come back into the field too, and a message says so. A command, such as `/compact`, stays in the field until Claude Code has it.
     **Esc stops the turn**, as in the terminal of Claude Code. The focus can be in the text field or anywhere else on the page of the chat. "Stop" next to the word does the same, for a phone and the mouse. The line says "Stopping..." until the turn is over, and the chat then has the row "Interrupted". The text and the files in the field stay.
     - Esc does only one thing at a time. If a menu, a large picture, a preview or a form is open, or during a drag, it closes or ends that. Press it again to stop the turn. In a question of Claude, Esc does nothing.
     - The prompt of the stopped turn stays in the conversation, so Claude can still answer it together with your next one.
-    - A message that waited in Claude Code starts a new turn directly after the stop. The word goes on, and the message stands below "Interrupted". Press Esc again to stop that turn too.
+    - A [message with a clock](#a-message-while-a-turn-runs) starts a new turn directly after the stop. The word goes on, and the message stands below "Interrupted". Press Esc again to stop that turn too.
     - A subagent in the background goes on. The word then comes back after "Stopping...", and nothing else happens.
     - A worker that you stop is under your control, as after a message of yours. "Release" at the top gives it back to its lead. The lead gets no message about the stop.
     - `orc interrupt` is the same [as a command](tasks.md).
-  - **Terminal** is one more tmux client. You can look, scroll and change the size, and the lead keeps the worker. A key or paste takes the worker over, but not while a dialog of Claude Code is open: there, the keys only answer the dialog. The most recent client sets the size of the window. The terminal of a queued or exited worker connects by itself when the worker runs. Scroll up with the wheel, a finger or Shift+Page Up to see the history of tmux. It needs no setting. tmux keeps 2,000 lines for each session, if `history-limit` in `~/.tmux.conf` does not say something else. Of a longer history, the page shows the newest 4,000 to 5,000 lines. The text stays at its place while new output comes. Scroll to the end or press a key to go back to the live screen.
+  - **Terminal** is one more tmux client. You can look, scroll and change the size, and the lead keeps the worker. A key or paste takes the worker over, but not while a dialog of Claude Code is open: there, the keys only answer the dialog. The most recent client sets the size of the window. The terminal of a queued or exited worker connects by itself when the worker runs. Scroll up with the wheel, a finger or Shift+Page Up to see the history of tmux. It needs no setting. tmux keeps 2,000 lines for each session, if `history-limit` in `~/.tmux.conf` does not say something else. Of a longer history, the page shows the newest 4,000 to 5,000 lines. The text stays at its place while new output comes. Scroll to the end or press a key to go back to the live screen. If the history does not load, a message says why, and the next scroll up tries again.
     On a device without a mouse, a row of keys is below the terminal. A narrow phone shows Esc, the arrows and Enter. Swipe the row to the left for Tab, ⇧Tab and ^C.
     Click or tap a web address to open it in a new tab. This also works for each part of an address that has several rows, and it does not take the worker over.
-  - **Changes** shows the diff of the branch, with uncommitted changes and new files. Select lines, write notes, and send them as one prompt.
+  - **Changes** shows the diff of the branch, with uncommitted changes and new files. Select lines, write notes, and send them as one prompt. While a turn runs, they wait as [a message in the chat](#a-message-while-a-turn-runs) does.
   - **Board** shows the posts of the [workers on the same problem](tasks.md#a-board-for-workers-on-the-same-problem), with the number of posts next to its name. The newest post is at the bottom, and new ones appear by themselves. If you read older posts, the view stays where it is. Below 375 px, the tab has no number.
     The tab of a lead has all boards of the domain, also old ones without workers, and the number of all their posts. Choose one in the list. The one with the newest post comes first.
     You can only read here. To write a post, use `orc post`.
 - **The strip at the right side of the chat** shows the whole loaded conversation in small, as the minimap of VS Code does. Text is thin lines, tables, code and pictures are blocks, and tool calls are short lines. A message of the lead or of orc looks like an answer there. Only your own messages are blue. In the chat, each of your messages has a bar of the same bright blue at its left edge, also on a phone. A message of the lead to a worker has the word "Lead" above its text, in a capsule of this blue.
-  - The block with the frame is the part that is on the screen. Drag it to scroll fast. A click at another place jumps there, and you can go on with a drag. The mouse wheel works there too.
+  - The block with the frame is exactly the part that is on the screen. In a very long chat, it is a little higher, so that you can find it. Drag it to scroll fast. You can also begin the drag directly above or below it. A click at another place jumps there, and you can go on with a drag. The mouse wheel works there too.
   - Rest with the mouse on the strip to see the first line and the time of your nearest message above that place.
-  - It has the last 300 rows, and all of them after "Show earlier messages". In a very long chat, a line stands for several lines, and your messages keep a height that you can see.
+  - It has the last 300 rows, and all of them after "Show earlier messages". In a very long chat, a line stands for several lines, and your messages keep a height that you can see. Messages that follow each other directly can share one blue line.
   - It needs a mouse and a place: a chat of at least 576 px. One column has this from a window of about 870 px on. Next to the draft of `orc-config`, it depends on [the line between the columns](#changes-of-the-config): in the middle, the window needs about 1510 px. A chat that fits on the screen has no strip.
   - The button to the left of "Chat" switches the strip off and on, for all leads and workers. Without the strip, the text gets its place. The line that you read stays where it is. This browser remembers the choice for all its tabs. The button is only there if the window has a place for the strip.
 - **Enter sends, and Shift+Enter adds a new line**, in the terminal and in the chat. The text field in a question has the keys of the chat. In the chat:
   - Ctrl+Enter and Cmd+Enter also send.
-  - If the button "Send" is not active, Enter does nothing.
+  - If the button "Send" is not active, Enter does nothing. That is so for a command while a turn runs.
   - On a phone, Enter adds a new line. Use the button to send.
 
   In a dialog in the terminal, Shift+Enter adds a new line to a text field and does nothing on an option.
 - The server keeps only the files that you add to a prompt, [the pictures in the answers](#pictures-in-an-answer), [the robot of each lead](#pictures-of-the-leads), and the order of the leads in `~/.orc/lead-order.json`. Without this file, the leads have the order of their names. It reads the files of `orc`, tmux and the transcripts, and each button that changes a session is an `orc` command. You can stop and restart it at any time. Unsent text, files, quotes and notes are only in the page. If "Write mail" fails, the dialog shows the reason and keeps your text.
 - It accepts only localhost and Tailscale addresses for `bind`. The connection is HTTP, and Tailscale encrypts it.
+
+## After an update
+
+A page that is open during an update of orc is still the old one. A line at the top says so:
+
+| The line says | What to do |
+|---|---|
+| "orc has an update" | Send or copy what you have written, and then select "Reload". Text, files and notes that you have not sent are only in the page, so the reload deletes them. |
+| "orc web still runs the old version" | Run `make restart-web` in the directory of orc. A reload does not help: the page is already new. The line goes away by itself after the restart. |
+
+- The page never reloads by itself.
+- Between `make build` and the restart, an old page has no line, because it still fits to the server.
+- A page from before this function has no line. So reload each open page by hand after the first update.
 
 ## Login
 
@@ -197,6 +210,21 @@ avatar_color: "#b4893b"    # optional, and only for a high picture
 - The picture of a lead that does not run is grey, but its preview has colors.
 - A change of the keys or of the file shows after about a second, without a restart or a reload.
 - If orc cannot use the file, or does not know the name in `avatar`, the page shows the letters, and the log of `orc web` says why. If the browser cannot show the picture, the letters stay too, but nothing is in the log.
+
+## A message while a turn runs
+
+You can send while Claude works. The message goes to the end of the chat, in a paler color and with a clock beside it: Claude has not read it yet. This is the queue of Claude Code itself, as in its terminal.
+
+- **Claude reads it at the next step**: after the present tool call, or when the turn ends. The clock then goes away, and the message stands at the place of the conversation where Claude has read it.
+- **Claude Code moves a shell command that runs to the background**, so that Claude can read your message at once. The command goes on, and Claude hears of its end.
+- Several messages wait in their order. A message of the lead to a worker has the clock too.
+- The messages are still there after a reload, in another tab and on another device.
+- While Claude asks you something, the messages wait above the question. Claude reads them after your answer.
+- To send them at once, stop the turn with Esc or "Stop". Claude Code then starts a new turn with them.
+- To take them back, press the up arrow in the terminal. They go into the input box there and leave the chat. Until you send or delete that text, the chat cannot send.
+- If the session ends or crashes before Claude reads a message, the message stays in the chat and says so. Send it again if you still need it.
+- During a compaction, Claude Code does not tell the text of a message that waits. After a reload, the chat only says how many wait, until Claude reads them.
+- **A command, such as `/compact`, must wait for the end of the turn.** The line below the field says so, and your text stays there.
 
 ## Files in a prompt
 

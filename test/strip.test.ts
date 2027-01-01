@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blockOf, canScroll, type ChatView, firstLine, Hold, marksOf, MIN_BLOCK_PX, ownAbove, type Part, PITCH_PX, type Row } from "../src/browser/strip.ts";
+import { blockOf, canScroll, type ChatView, firstLine, GRAB_PX, Hold, marksOf, MIN_BLOCK_PX, ownAbove, type Part, PITCH_PX, type Row } from "../src/browser/strip.ts";
 
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} is not ${expected}`);
 
@@ -20,7 +20,41 @@ test("a chat that fits on the screen needs no strip", () => {
 test("the block has the height of the visible part, and a smallest one in a long chat", () => {
   assert.equal(blockOf(SHORT).height, 150);
   assert.equal(blockOf(LONG).height, MIN_BLOCK_PX);
-  assert.equal(blockOf({ height: 10, content: 1000, scroll: 0 }).height, 10);
+  assert.equal(blockOf({ height: 5, content: 1000, scroll: 0 }).height, 5);
+});
+
+test("the block is the part on the screen, in the scale of the marks", () => {
+  for (const content of [700, 2400, 50_000, 60_000]) {
+    for (const part of [0, 0.3, 0.77, 1]) {
+      const view = { height: 600, content, scroll: part * (content - 600) };
+      const { top, height } = blockOf(view);
+      near(top, (view.scroll * 600) / content);
+      near(top + height, ((view.scroll + 600) * 600) / content);
+    }
+  }
+  // A higher block has the true place in its middle.
+  const { top, height } = blockOf({ ...LONG, scroll: 200_000 });
+  near(top + height / 2, 200.3);
+});
+
+test("the mark of a message is in the block exactly if the message is on the screen", () => {
+  for (const content of [20_000, 50_000, 60_000]) {
+    const scale = 600 / content;
+    const rows = Array.from({ length: content / 1000 }, (_, i) => row("own", i * 1000 + 300 + ((i * 37) % 300), 50 + ((i * 13) % 200)));
+    const marks = marksOf(rows, () => [], { x: 0.1, y: scale }, 80);
+    assert.equal(marks.length, rows.length);
+    for (let scroll = 0; scroll <= content - 600; scroll += 90) {
+      const block = blockOf({ height: 600, content, scroll });
+      rows.forEach((message, i) => {
+        const middle = message.top + message.height / 2;
+        // Both sides of an edge differ only by the rounding of the computer.
+        if (Math.min(Math.abs(middle - scroll), Math.abs(middle - scroll - 600)) < 1e-6) return;
+        const isOnScreen = middle > scroll && middle < scroll + 600;
+        const mark = marks[i]!.top + marks[i]!.height / 2;
+        assert.equal(mark > block.top && mark < block.top + block.height, isOnScreen, `message ${i} of ${content} at ${scroll}`);
+      });
+    }
+  }
 });
 
 test("the block reaches the first and the last line exactly", () => {
@@ -65,13 +99,34 @@ test("a press next to the block brings that place to the middle of the screen", 
   assert.equal(new Hold(2, endOf(SHORT)).scroll, 0);
 });
 
+test("directly next to a low block, a drag moves it without a jump, and a click goes to that place", () => {
+  const view = { ...LONG, scroll: 300_000 };
+  const { top, height } = blockOf(view);
+  const near = (GRAB_PX - height) / 2;
+  for (const y of [top - near + 1, top + height + near - 1]) {
+    const hold = new Hold(y, view);
+    assert.equal(hold.scroll, view.scroll);
+    assert.equal(hold.click, y * 1000 - 300);
+    hold.move(y + 1, view);
+    assert.equal(hold.scroll, view.scroll);
+    hold.move(y + 10, view);
+    assert.equal(hold.click, undefined);
+    assert.ok(Math.abs(hold.scroll - view.scroll - 10_000) < 1e-3);
+  }
+  // On the block, and far from it, the press itself says all.
+  assert.equal(new Hold(top + 1, view).click, undefined);
+  assert.equal(new Hold(top - near - 1, view).click, undefined);
+});
+
 test("after such a press the mouse is on the block, and the drag goes on without a jump", () => {
   for (const view of [SHORT, LONG]) {
     for (let y = 0; y < 600; y += 7) {
       const hold = new Hold(y, endOf(view));
       const { scroll } = hold;
       const { top, height } = blockOf({ ...view, scroll });
-      assert.ok(y >= top - 1e-6 && y <= top + height + 1e-6, `${y} is not on the block`);
+      // The last place directly next to the block still waits for a click or a drag.
+      const rest = hold.click === undefined ? 1e-6 : GRAB_PX / 2;
+      assert.ok(y >= top - rest && y <= top + height + rest, `${y} is not on the block`);
       hold.move(y, view);
       near(hold.scroll / view.content, scroll / view.content);
     }
@@ -129,13 +184,14 @@ test("a message of the user is on the right side, over all others, and never too
   const marks = marksOf(rows, () => [line(0)], { x: 0.1, y: 0.01 }, 80);
   assert.deepEqual(marks.map(({ paint }) => paint), ["text", "own", "own"]);
   assert.deepEqual(marks[1], { paint: "own", left: 56, width: 24, top: 0, height: 3 });
-  assert.deepEqual(marks[2], { paint: "own", left: 10, width: 70, top: 90, height: 3 });
+  // The true place, 90 to 90.4, is in the middle.
+  assert.deepEqual(marks[2], { paint: "own", left: 10, width: 70, top: 88.7, height: 3 });
 });
 
 test("many small messages of the user do not become one area, and a high one keeps its end", () => {
   const rows = [row("own", 0, 40), row("own", 100, 40), row("own", 200, 40), row("own", 600, 40), row("own", 700, 5000)];
   const marks = marksOf(rows, () => [], { x: 0.1, y: 0.01 }, 80);
-  assert.deepEqual(marks.map(({ top, height }) => [top, height]), [[0, 3], [6, 3], [11, 46]]);
+  assert.deepEqual(marks.map(({ top, height }) => [top, height]), [[0, 3], [5, 3], [10, 47]]);
 });
 
 test("the tooltip has the nearest message of the user above the mouse", () => {

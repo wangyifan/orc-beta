@@ -34,7 +34,7 @@ Write `<domain>/<session>` if two domains have a session with the same name.
 - It rejects text that starts with `!`, because that runs a shell command without permission checks.
 - A worker sees who speaks: `[from: user]` or `[from: lead]`. A text that starts with `/` gets no tag, because it is a command.
 - If Claude Code asks you something instead of starting the turn, it prints `sent, but <session> now asks the user a question`. Only you can answer, also if a lead sent the text.
-- If Claude works, the message joins the current turn. Several messages can get one answer.
+- If Claude works, the message waits in the queue of Claude Code and joins the current turn after the next tool call, or begins the next turn. Several messages can get one answer. Claude Code moves a shell command that runs to the background, so that the message does not wait for it. The chat of the page shows [what still waits](web-ui.md#a-message-while-a-turn-runs).
 
 Give a worker another name with `/rename <name>` of Claude Code, in the chat or the terminal of the web UI, with `orc attach`, or with `orc send`:
 

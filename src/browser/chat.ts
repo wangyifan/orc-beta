@@ -1,4 +1,4 @@
-import type { ChatFile, ChatQuote, ChatRow, ChatUpdate, DomainView, Overview, PromptRow, SessionView } from "../web/api.ts";
+import type { ChatFile, ChatQuote, ChatRow, ChatUpdate, DomainView, Overview, PromptRow, QueuedView, SessionView } from "../web/api.ts";
 import { CONFIG_LEAD } from "../web/shared.ts";
 import { type Attachment, Attachments, chatFile, pastedFiles } from "./attachments.ts";
 import { act, button, LINK_NOTICE_MS, run, showNotice } from "./client.ts";
@@ -18,19 +18,26 @@ import { type Names, namesOf, quoteBlock, quoteButton, QuoteField, showMessage, 
 import { LeadList, Recipients } from "./recipients.ts";
 import { RunningLine } from "./running.ts";
 import { SelectedPart } from "./selection.ts";
-import { LATE_MS, type SentPrompt, SentPrompts, SETTLE_MS } from "./sent.ts";
+import { LATE_MS, type SentPrompt, SentPrompts, type SentState, SETTLE_MS } from "./sent.ts";
 import type { Tab } from "./session.ts";
 import { domainLabel, isFree, isWorking, labelOfName, needsUser } from "./status.ts";
 import { TurnStop } from "./stop.ts";
 import { waitingTool } from "./waiting.ts";
 
 const SENDERS = { user: "You", lead: "Lead", orc: "orc" };
+/** What a prompt without a row in the transcript says. "queued" is the tooltip of an icon. */
+const SENT_TEXTS: Record<SentState, string> = {
+  sending: "Sending",
+  queued: "Queued: Claude reads it at the next step",
+  late: "Sent, but not in the conversation yet",
+};
+const UNREAD_TEXT = "Claude did not read this: the session ended before";
 /**
- * A row of the chat. `waits` is true for a tool call that needs an answer of the user. `note` is for a prompt that is not
- * in the transcript yet. `names` is for a prompt with quotes: who wrote the messages of their chat. `origin` is the name
+ * A row of the chat. `waits` is true for a tool call that needs an answer of the user. `sent` is for a prompt that is not
+ * in the transcript yet, and `queue` for one in the queue of Claude Code: its number there. `names` is for a prompt with quotes: who wrote the messages of their chat. `origin` is the name
  * of the chat where the user wrote a message that came as mail.
  */
-type ShownRow = ChatRow & { waits?: boolean; note?: string; isLate?: boolean; names?: Names; origin?: string };
+type ShownRow = ChatRow & { waits?: boolean; sent?: SentState; queue?: number; names?: Names; origin?: string };
 
 /** The page follows the end of the chat if the user is this close to it. */
 const NEAR_END_PX = 80;
@@ -56,6 +63,10 @@ export class ChatTab implements Tab {
   /** For the header of the page. */
   readonly control = this.minimapButton.element;
   private readonly rows = new Map<number, ChatRow>();
+  /** What Claude has not read yet. */
+  private queued: QueuedView[] = [];
+  /** True if the session does not run, so that nobody reads the queue. */
+  private isGone = false;
   /** The session, as long as it waits for the user. */
   private asking: SessionView | undefined;
   /** The row of the tool call that waits for the user. */
@@ -126,7 +137,7 @@ export class ChatTab implements Tab {
     const actions = { quote, jump: (quote: ChatQuote, chat = id) => (chat === id ? this.jumpTo(quote) : openQuoted(chat, quote)) };
     if (nextJump?.session === id) this.wanted = nextJump.quote;
     nextJump = undefined;
-    this.list = new List(rows, ({ id }) => String(id), (row) => rowElement(row, actions));
+    this.list = new List(rows, ({ id, queue }) => (queue === undefined ? String(id) : `queue ${queue}`), (row) => rowElement(row, actions));
     this.selected = new SelectedPart(this.scroll, rows, () => this.list.entries, { onQuote: quote, onEnd: () => this.followAgain() });
     this.running.element.prepend(this.selected.inLine);
     const { isOn } = this.minimapButton;
@@ -162,8 +173,10 @@ export class ChatTab implements Tab {
       this.freeSince = Date.now();
       setTimeout(() => this.checkLost(), SETTLE_MS + TIMER_MS);
     }
+    const isEnd = isGone !== this.isGone;
+    this.isGone = isGone;
     // The status comes once a second, and a chat can have thousands of rows.
-    if (this.takeLost() || this.findWaiting() !== this.waiting?.id || isRenamed || isNamed) this.showRows();
+    if (this.takeLost() || isEnd || this.findWaiting() !== this.waiting?.id || isRenamed || isNamed) this.showRows();
     else this.showFirst();
     this.running.update(isWorking(session));
     // A session that starts has no turn yet.
@@ -174,7 +187,7 @@ export class ChatTab implements Tab {
     this.composer.element.hidden = asks || isGone;
     // Without a text field, no message has a button.
     this.element.classList.toggle("can-quote", !this.composer.element.hidden);
-    this.composer.allow(this.isFree);
+    this.composer.allow(this.isFree, isWorking(session));
     this.note.hidden = !isGone;
     this.start.hidden = status !== "exited" || role === undefined;
     if (status === "queued") this.note.textContent = "This task waits for a free slot.";
@@ -218,7 +231,7 @@ export class ChatTab implements Tab {
     void this.stop.press();
   }
 
-  receive({ reset, earlier, rows }: ChatUpdate): void {
+  receive({ reset, earlier, rows, queued }: ChatUpdate): void {
     this.hasRows = true;
     const followsEnd = reset ? this.rows.size === 0 || this.isNearEnd() : this.isNearEnd();
     if (reset) {
@@ -230,7 +243,8 @@ export class ChatTab implements Tab {
     // The result of an old tool call can come for a row that the page does not have.
     for (const row of rows) if (row.id >= first) this.rows.set(row.id, row);
     // Before the page draws, so that a prompt never shows twice.
-    this.composer.sent.confirm(rows);
+    this.queued = queued;
+    this.composer.sent.confirm(rows, queued);
     this.showRows();
     if (followsEnd) this.scrollToEnd();
     const { wanted } = this;
@@ -276,9 +290,20 @@ export class ChatTab implements Tab {
     const row = this.rows.get(this.findWaiting() ?? -1);
     this.waiting = row && { ...row, waits: true };
     const rows = [...this.rows.values()].map((row) => (row.id === this.waiting?.id ? this.waiting : row));
-    this.list.update([...rows, ...this.composer.sent.rows(Date.now())].map((row) => (row.kind === "prompt" && (row.quotes || row.mail) ? this.withNames(row) : row)));
+    this.list.update([...rows, ...this.queuedRows(), ...this.composer.sent.rows(Date.now())].map((row) => (row.kind === "prompt" && (row.quotes || row.mail) ? this.withNames(row) : row)));
     this.showFirst();
     this.minimap.refresh();
+  }
+
+  /** They stand at the end, until Claude reads them. Without a time, because their place in the conversation is open. */
+  private queuedRows(): ShownRow[] {
+    const rows = this.queued.flatMap(({ id, prompt }): ShownRow[] => (prompt ? [{ id, queue: id, ...prompt, ...(this.isGone ? { isUnread: true } : { sent: "queued" }) }] : []));
+    // The page can have the text of these itself.
+    const more = this.composer.sent.unknown - this.composer.sent.size;
+    if (more <= 0 || this.isGone) return rows;
+    const others = rows.length + this.composer.sent.size > 0 ? " more" : "";
+    const text = more === 1 ? `1${others} message waits. Its text shows when Claude reads it.` : `${more}${others} messages wait. Their texts show when Claude reads them.`;
+    return [...rows, { id: 0, queue: 0, kind: "event", text }];
   }
 
   /** The chat of a lead has the name of its domain, and the one of a worker its id. */
@@ -363,7 +388,9 @@ class Composer {
   private overview: Pick<Overview, "domains" | "daemon"> = { domains: [], daemon: true };
   /** The session of the chat. It gets the message if there are no recipients. */
   name = "";
-  private isAllowed = false;
+  private isFree = false;
+  /** True while a turn runs. A prompt then waits in the queue of Claude Code. */
+  private isBusy = false;
   isSending = false;
   /** What the user wrote for each prompt in `sent`. */
   private readonly written = new WeakMap<SentPrompt, Written>();
@@ -385,6 +412,7 @@ class Composer {
       event.preventDefault();
       if (action === "send" && !this.send.disabled) this.element.requestSubmit();
     };
+    text.addEventListener("input", () => this.show());
     text.onpaste = (event) => {
       const files = pastedFiles(event.clipboardData);
       if (files.length === 0) return;
@@ -502,7 +530,7 @@ class Composer {
     const written: Written = { text: this.text.value, files: this.files.all, quotes: this.quotes.all };
     const { text, files, quotes } = written;
     const showFiles = () => files.map((file) => chatFile(id, file));
-    const prompt = this.sent.add(text, showFiles(), quotes);
+    const prompt = this.sent.add(text, showFiles(), quotes, this.isBusy);
     this.written.set(prompt, written);
     this.text.value = "";
     this.files.clear();
@@ -599,21 +627,22 @@ class Composer {
     return act("send", { session: id, text, files, quotes }, true);
   }
 
-  /** A prompt in the middle of a turn could mix with what somebody types in the terminal. */
-  allow(isAllowed: boolean): void {
-    this.isAllowed = isAllowed;
+  allow(isFree: boolean, isBusy: boolean): void {
+    [this.isFree, this.isBusy] = [isFree, isBusy];
     this.show();
   }
 
   private show(): void {
+    // Claude Code opens some commands at once, over the turn, and keeps others for its end.
+    const mustWait = this.isBusy && this.text.value.startsWith("/");
     // Mail waits in the inbox of the other lead, so it does not depend on this session.
-    const isPossible = this.isAllowed || !this.recipients.isEmpty;
+    const isPossible = this.isFree || (this.isBusy && !mustWait) || !this.recipients.isEmpty;
     this.send.disabled = !isPossible || this.isSending;
     this.text.readOnly = this.isLocked;
     this.files.button.disabled = this.isLocked;
     for (const { element } of [this.recipients, this.quotes, this.files]) element.inert = this.isLocked;
     // The hint shows the progress of an upload.
-    if (!this.isSending) this.hint.textContent = isPossible ? "" : "You can send when the turn is done.";
+    if (!this.isSending) this.hint.textContent = mustWait && !isPossible ? "You can send a command when the turn is done." : "";
   }
 }
 
@@ -645,13 +674,13 @@ function originElement({ chat, subject }: NonNullable<PromptRow["mail"]>, origin
 function rowElement(row: ShownRow, actions: QuoteActions): HTMLElement {
   const title = row.time === undefined ? undefined : new Date(row.time).toLocaleString();
   // Not for a prompt that is still on its way.
-  const whole = row.note === undefined ? quoteOf(row) : undefined;
+  const whole = row.sent === undefined ? quoteOf(row) : undefined;
   const quote = whole && quoteButton(() => actions.quote(whole));
   switch (row.kind) {
     case "prompt":
       return h(
         "div",
-        { class: row.note === undefined ? "prompt" : row.isLate ? "prompt sent late" : "prompt sent", "data-from": row.from, title },
+        { class: row.isUnread ? "prompt unread" : row.sent === undefined ? "prompt" : `prompt sent ${row.sent}`, "data-from": row.from, title },
         h("strong", {}, SENDERS[row.from]),
         row.mail && originElement(row.mail, row.origin),
         ...(row.quotes ?? []).map((quote) => {
@@ -660,7 +689,8 @@ function rowElement(row: ShownRow, actions: QuoteActions): HTMLElement {
         }),
         row.text !== "" && h("p", {}, row.text),
         row.files && h("div", { class: "files" }, ...row.files.map(fileElement)),
-        row.note !== undefined && h("small", {}, row.note),
+        row.isUnread && h("small", {}, UNREAD_TEXT),
+        row.sent && sentElement(row.sent),
         quote,
       );
     case "answer":
@@ -680,6 +710,12 @@ function rowElement(row: ShownRow, actions: QuoteActions): HTMLElement {
       );
     }
   }
+}
+
+/** What stands beside a prompt without a row in the transcript. */
+function sentElement(sent: SentState): HTMLElement {
+  const text = SENT_TEXTS[sent];
+  return sent === "queued" ? h("small", { title: text, role: "img", "aria-label": text }, icon("clock")) : h("small", {}, text);
 }
 
 /** An image, or the name of another file. A click opens the image in a popup, or saves the file. Before the upload there is only the name. */

@@ -182,6 +182,19 @@ test("a WebSocket with a path that is no address does not end the server", async
   assert.equal((await get("/")).status, 200);
 });
 
+test("the page gets the hash of its files, and hears before all else if it fits to the server", async () => {
+  const page = await get("/");
+  const [, own = ""] = /<meta name="build" content="([0-9a-f]{16})" \/>/.exec(await page.text()) ?? [];
+  assert.notEqual(own, "");
+  // An answer "not modified" would leave an old hash in the page.
+  assert.match(page.headers.get("etag") ?? "", /^"[\w-]{43}"$/);
+  const stream = await get(`/api/events?build=${own}`);
+  for await (const chunk of stream.body!.pipeThrough(new TextDecoderStream())) {
+    assert.match(chunk, /^event: build\ndata: "/);
+    break;
+  }
+});
+
 test("the page has a policy against scripts from other places", async () => {
   const page = await get("/");
   assert.match(page.headers.get("content-security-policy") ?? "", /default-src 'none'; script-src 'self'/);
@@ -717,6 +730,25 @@ test("the page gets the chat of one session, and a reload shows the same", async
   assert.deepEqual([await sizes("session=web/t"), await sizes("session=web/t&all")], [[50, 300, "50"], [0, 350, "0"]]);
 });
 
+test("a page that comes back to a chat gets its rows without a new read of the transcript", async () => {
+  const show = async () => {
+    const reader = (await get("/api/events?session=web/t")).body!.pipeThrough(new TextDecoderStream()).getReader();
+    let text = "";
+    while (!text.includes("event: problem")) text += (await reader.read()).value ?? "";
+    await reader.cancel();
+    return JSON.parse(/event: chat\ndata: (.*)\n/.exec(text)?.[1] ?? "").rows.map(({ text }: { text: string }) => text);
+  };
+  const prompt = (content: string) => ({ type: "user", message: { content } });
+  const file = f.writeTranscript("t", "a", [prompt("one"), prompt("x".repeat(100))]);
+  assert.deepEqual((await show())[0], "one");
+  // Claude Code never does this. It shows that the server does not look at the old part.
+  writeFileSync(file, readFileSync(file, "utf8").replace("one", "two"));
+  appendFileSync(file, `${JSON.stringify(prompt("new"))}\n`);
+  assert.deepEqual(await show(), ["one", "x".repeat(100), "new"]);
+  f.writeTranscript("t", "b", [prompt("after /clear")], -5);
+  assert.deepEqual(await show(), ["after /clear"]);
+});
+
 test("the rows come before the status, also for a session without a transcript", async () => {
   // Without this, the page would take a prompt for lost although its row is on the way.
   const events = async () => {
@@ -829,7 +861,7 @@ test("after a new lead, the page gets the empty chat and not the old one", async
   await act("lead", { action: "new", domain: "web", handoff: "none" });
   while (chats().length === 1) text += (await reader.read()).value ?? "";
   await reader.cancel();
-  assert.deepEqual([chats()[0].rows.length, chats()[1]], [1, { reset: true, earlier: 0, rows: [] }]);
+  assert.deepEqual([chats()[0].rows.length, chats()[1]], [1, { reset: true, earlier: 0, rows: [], queued: [] }]);
 });
 
 test("the page gets the context window of the open session, but only of a lead that runs", async () => {

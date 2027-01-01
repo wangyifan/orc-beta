@@ -1,11 +1,13 @@
 import type { Terminal } from "@xterm/xterm";
 import type { RowsView } from "../web/api.ts";
-import { query } from "./client.ts";
+import { addNotice, query } from "./client.ts";
 import { h } from "./dom.ts";
 import { Rows } from "./rows.ts";
 
 /** While the user reads, new output shows after this time. */
 const REFRESH_MS = 500;
+/** After a sleep of the computer, a connection can be dead without an error. Then the next scroll uses a new one. */
+const TIMEOUT_MS = 10_000;
 const RELEASES = ["pointerup", "pointercancel"] as const;
 
 /**
@@ -28,6 +30,8 @@ export class Past {
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** What the user did before the rows were there. */
   private waiting: (() => void)[] = [];
+  /** Says that the history did not load. */
+  private failure: HTMLElement | undefined;
 
   constructor(session: string, terminal: Terminal, live: Terminal) {
     this.session = session;
@@ -65,7 +69,14 @@ export class Past {
     clearTimeout(this.timer);
     for (const name of RELEASES) removeEventListener(name, this.release);
     this.isOpen = false;
+    this.waiting = [];
+    this.failure?.remove();
     this.terminal.dispose();
+  }
+
+  /** Gets the history before the user asks for it. Then the first scroll up needs at most the rows that are new since then. */
+  prepare(): void {
+    void this.load();
   }
 
   /** Scrolls by so many lines. A number below 0 goes up. */
@@ -111,13 +122,15 @@ export class Past {
       if (this.isOld) {
         this.isOld = false;
         const { size, mark } = this.rows.known;
-        const answer = await query<RowsView>("rows", { session: this.session, size: String(size), mark });
+        const answer = await query<RowsView>("rows", { session: this.session, size: String(size), mark }, AbortSignal.timeout(TIMEOUT_MS));
         if (!(await this.rows.take(answer))) this.isOld = this.isHeld = true;
+        this.failure?.remove();
       }
-    } catch {
-      // The session has ended, or the connection is lost, and the page says so. The rows from before are still good, and the
-      // next output of tmux tries again.
+    } catch (error) {
+      // The rows from before are still good, and the next output of tmux or the next scroll up tries again.
       this.isOld = this.isHeld = true;
+      // Without this, a scroll up would do nothing and say nothing. One turn of the wheel is many scrolls.
+      if (this.waiting.length > 0 && !this.failure?.isConnected) this.failure = addNotice(`The history did not load: ${(error as Error).message}. Scroll up to try again.`, true);
     } finally {
       this.isLoading = false;
     }

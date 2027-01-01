@@ -1,4 +1,5 @@
 import type { ServerResponse } from "node:http";
+import { setImmediate } from "node:timers/promises";
 import type { PresentAccount } from "../account.ts";
 import { ChatReader } from "../chat.ts";
 import type { Context } from "../commands.ts";
@@ -7,8 +8,9 @@ import { readContext } from "../context.ts";
 import { filesDirectory, readStates, type SessionState } from "../state.ts";
 import { readUsage } from "../usage.ts";
 import type { Avatars } from "./avatar.ts";
-import type { ContextView, Overview, UsageView } from "./api.ts";
+import type { BuildState, ContextView, Overview, UsageView } from "./api.ts";
 import { readConfigNews } from "./confignews.ts";
+import { Conversations } from "./conversations.ts";
 import { readOverview } from "./overview.ts";
 import { CONFIG_LEAD } from "./shared.ts";
 
@@ -22,9 +24,10 @@ interface Client {
   /** The last data of each event, so that the server sends only changes. */
   sent: Map<string, string>;
   /** Absent if the page shows no chat. */
-  chat?: { session: string; reader: ChatReader } | undefined;
+  chat?: { session: string; limit: number; /** Absent until the first update. */ shown?: { files: string; reader: ChatReader } } | undefined;
   /** The session that the page shows, with each of its tabs. */
   open?: string | undefined;
+  build: PageOptions["build"];
 }
 
 export interface PageOptions {
@@ -33,10 +36,14 @@ export interface PageOptions {
   limit?: number | undefined;
   /** The page also gets the use of the context window of this session. */
   open?: string | undefined;
+  /** Compares the page with the server. Undefined if that is not possible at this moment. */
+  build?: (() => BuildState | undefined) | undefined;
 }
 
 /** The loops that run. Each address of the server has its own one. */
 const loops = new Set<Live>();
+/** All addresses of the server share them. */
+const conversations = new Conversations();
 
 /** Updates all pages now, for example after a prompt, so that they do not wait for the next tick. */
 export function updatePages(): void {
@@ -63,12 +70,15 @@ export class Live {
     this.account = account;
   }
 
-  add(response: ServerResponse, { chat: session, limit = CHAT_ROWS, open }: PageOptions = {}): void {
+  add(response: ServerResponse, { chat: session, limit = CHAT_ROWS, open, build }: PageOptions = {}): void {
     response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
-    const chat = session === undefined ? undefined : { session, reader: new ChatReader(limit) };
-    const client: Client = { response, sent: new Map(), chat, open };
+    const chat = session === undefined ? undefined : { session, limit };
+    const client: Client = { response, sent: new Map(), chat, open, build };
     this.clients.add(client);
-    response.on("close", () => this.clients.delete(client));
+    response.on("close", () => {
+      this.clients.delete(client);
+      if (client.chat?.shown) conversations.leave(client.chat.shown.files);
+    });
     // The loop can be in its pause, and a new page must not wait for it.
     void this.update([client]);
     if (!loops.has(this)) void this.run();
@@ -104,16 +114,21 @@ export class Live {
 
   private async update(clients: Iterable<Client>): Promise<void> {
     let problem = "";
+    for (const client of clients) {
+      const state = client.build && (client.build() ?? (client.sent.has("build") ? undefined : "same"));
+      // Always before the overview: a page that gets only the overview knows that its server is older.
+      if (state !== undefined) sendChanged(client, "build", state);
+    }
     try {
       const context = this.open();
+      // The rows do not need the overview, so the page gets them first.
+      await Promise.all(Array.from(clients, (client) => this.sendRows(context, client)));
       const overview = await readOverview(context, this.avatars);
       const usage = viewUsage(this.account, context.config.home);
       for (const client of clients) {
-        const { session = "", reader } = client.chat ?? {};
-        const state = findState(context.config, session);
-        const update = state && reader?.read(context.env, state, filesDirectory(context.config.home, state.domain, session.split("/")[1] ?? ""));
-        // Before the status: a turn that is over must not come before its rows. The page would take a prompt for lost.
-        if (update) send(client, "chat", JSON.stringify(update));
+        // Again, and before the status: a turn that is over must not come before its rows. The page would take a prompt for
+        // lost. A page that came in the meantime can need more parts. Its own update sends them, and then the status.
+        if (!this.sendNextRows(context, client)) continue;
         sendChanged(client, "overview", overview);
         if (usage !== undefined) sendChanged(client, "usage", usage);
         if (client.open !== undefined) sendChanged(client, "context", viewContext(context, overview, client.open));
@@ -128,6 +143,28 @@ export class Live {
       problem = (error as Error).message;
     }
     for (const client of clients) sendChanged(client, "problem", problem);
+  }
+
+  /** Sends the new rows of the chat. Between the parts of a long transcript, the server does its other work. */
+  private async sendRows(context: Pick<Context, "config" | "env">, client: Client): Promise<void> {
+    while (!this.sendNextRows(context, client)) await setImmediate();
+  }
+
+  /** Reads one part of the transcript, and sends the new rows at its end. Returns false before the end. */
+  private sendNextRows({ config, env }: Pick<Context, "config" | "env">, client: Client): boolean {
+    const { chat } = client;
+    // The page can be closed by now.
+    const state = chat && this.clients.has(client) ? findState(config, chat.session) : undefined;
+    if (!chat || !state) return true;
+    if (!chat.shown) {
+      const files = filesDirectory(config.home, state.domain, chat.session.split("/")[1] ?? "");
+      chat.shown = { files, reader: new ChatReader(chat.limit, conversations.enter(files)) };
+    }
+    const { files, reader } = chat.shown;
+    if (!reader.conversation.readPart(env, state, files)) return false;
+    const update = reader.update(files);
+    if (update) send(client, "chat", JSON.stringify(update));
+    return true;
   }
 }
 

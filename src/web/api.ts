@@ -161,6 +161,9 @@ export interface ErrorResult {
   error: string;
 }
 
+/** If the page and the server are from the same build. "old server": `orc web` needs a restart. */
+export type BuildState = "same" | "old page" | "old server";
+
 /** The conversation of a session, as far as the page does not have it yet. */
 export interface ChatUpdate {
   /** True if the rows replace all rows of the page, for example at the start and after /clear. */
@@ -169,6 +172,18 @@ export interface ChatUpdate {
   earlier: number;
   /** New rows, and rows that changed because the result of a tool came. */
   rows: ChatRow[];
+  /** All prompts that Claude has not read yet, the oldest first. */
+  queued: QueuedView[];
+}
+
+/** A prompt in the queue of Claude Code. It gets a row at the place where Claude reads it. */
+export interface QueuedView {
+  /** Not the number of a row. */
+  id: number;
+  /** ISO 8601 */
+  time: string;
+  /** Absent during a compaction, because Claude Code does not tell the text then. */
+  prompt?: PromptRow | undefined;
 }
 
 export type ChatRow = { id: number; time?: string | undefined } & (PromptRow | AnswerRow | ToolRow | EventRow);
@@ -183,6 +198,8 @@ export interface PromptRow {
   quotes?: ChatQuote[] | undefined;
   /** Present for a message of the user that came as mail, and not as a prompt in this session. */
   mail?: { chat?: string | undefined; subject?: string | undefined } | undefined;
+  /** True if the session ended before Claude read the prompt. */
+  isUnread?: boolean | undefined;
 }
 
 /** An earlier message in a prompt. It is from the same conversation, or from the one of `mail.chat`. */

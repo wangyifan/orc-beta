@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { hookEvents, type HookInput, runHook } from "../src/hook.ts";
+import { readMessages } from "../src/mailbox.ts";
 import { runRm } from "../src/sessions.ts";
 import { sessionSettings } from "../src/settings.ts";
 import { LEAD, readState, type Role, sessionFiles, writeState } from "../src/state.ts";
@@ -274,4 +275,54 @@ test("a scheduled prompt is no background task, and an older version of Claude C
   hook("Stop");
   hook("Stop", { background_tasks: [{ type: "shell" }] });
   assert.deepEqual([activity(), readState(file).backgroundTaskIds], [["done"], undefined]);
+});
+
+test("a prompt that waited begins the next turn without a hook, so the end of a turn says working", () => {
+  const at = (second: number) => new Date(Date.now() + second * 1_000).toISOString();
+  const queue = (operation: string, content?: string) => ({ type: "queue-operation", operation, timestamp: at(1), content });
+  const prompt = (content: string, promptSource: string) => ({ type: "user", timestamp: at(2), promptSource, message: { content } });
+  const start = prompt("go", "typed");
+  const answer = { type: "assistant", timestamp: at(1), message: { content: [{ type: "text", text: "ok" }] } };
+  const stopped = { type: "user", timestamp: at(1), message: { content: "[Request interrupted by user]" } };
+  const after = (event: string, ...records: unknown[]) => {
+    hook("UserPromptSubmit");
+    hook(event, { last_assistant_message: "First.", transcript_path: f.writeTranscript("t", "a", [start, ...records]) });
+    const { status, fromQueue } = readState(file);
+    return fromQueue ? `${status}, from the queue` : status;
+  };
+  const begins = "working, from the queue";
+  assert.equal(after("Stop", answer), "done");
+  assert.equal(after("Stop", queue("enqueue", "next"), answer), begins);
+  assert.equal(after("StopFailure", queue("enqueue", "next")), begins);
+  // The hook of a stop can run before the rows of the next turn, or after them.
+  assert.equal(after("Interrupt", queue("enqueue", "next"), queue("dequeue"), stopped), begins);
+  assert.equal(after("Interrupt", queue("enqueue", "next"), queue("dequeue"), stopped, prompt("next", "queued")), begins);
+  assert.equal(after("Interrupt", prompt("next", "queued"), stopped), "waiting");
+  // The turn of a prompt that waited ends, and its answer is not in the transcript yet.
+  assert.equal(after("Stop", stopped, prompt("next", "queued")), "done");
+  // These begin no turn, or run a hook.
+  assert.equal(after("Stop", queue("enqueue", "/context"), queue("enqueue", "<task-notification>x</task-notification>"), answer), "done");
+  assert.equal(after("Stop", queue("enqueue", "next"), queue("popAll", "next"), answer), "done");
+  assert.equal(after("Stop", queue("enqueue", "next"), queue("remove", "next"), { type: "attachment", attachment: { type: "queued_command", prompt: "next" } }, answer), "done");
+  // Claude Code began this turn itself, and the answer is not in the transcript yet.
+  const system = { ...prompt("The limit has reset.", "system"), isMeta: true };
+  assert.equal(after("Stop", queue("enqueue", "The limit has reset."), queue("dequeue"), system), "done");
+  // The next hook ends the mark, and the report of the first turn is not lost.
+  after("Stop", queue("enqueue", "next"), answer);
+  hook("PreToolUse", { tool_name: "Bash" });
+  assert.equal(readState(file).fromQueue, undefined);
+});
+
+test("the lead gets the result of each turn, also if a prompt waited", () => {
+  writeState(sessionFiles(f.home, "web", LEAD).state, { ...readState(file), role: LEAD } as never);
+  const time = new Date(Date.now() + 1_000).toISOString();
+  const transcript_path = f.writeTranscript("t", "a", [
+    { type: "user", timestamp: time, promptSource: "typed", message: { content: "go" } },
+    { type: "queue-operation", operation: "enqueue", timestamp: time, content: "next" },
+  ]);
+  hook("UserPromptSubmit");
+  hook("Stop", { last_assistant_message: "First.", transcript_path });
+  f.writeTranscript("t", "a", [{ type: "user", timestamp: time, promptSource: "typed", message: { content: "go" } }]);
+  hook("Stop", { last_assistant_message: "Second.", transcript_path });
+  assert.deepEqual(readMessages(f.home, "web", LEAD).filter(({ subject }) => subject?.endsWith("is done")).map(({ body }) => body), ["First.", "Second."]);
 });

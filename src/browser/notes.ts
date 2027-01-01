@@ -2,7 +2,7 @@ import type { DiffHunk, DiffLine, SessionView } from "../web/api.ts";
 import { act } from "./client.ts";
 import { h } from "./dom.ts";
 import { composeReview, type Note, noteKey } from "./review.ts";
-import { count, isFree } from "./status.ts";
+import { count, isFree, isWorking, needsUser } from "./status.ts";
 
 /** The unsent notes by session. They are only in the page, so they survive a change of the view, but not a reload. */
 const drafts = new Map<string, Map<string, Note>>();
@@ -28,6 +28,8 @@ export class Notes {
   /** The notes whose line shows now. */
   private readonly placed = new Set<string>();
   private canSend = false;
+  /** Says why the notes cannot go out. */
+  private reason = "";
 
   constructor(id: string, options: NotesOptions) {
     this.id = id;
@@ -39,7 +41,9 @@ export class Notes {
   }
 
   update(session: SessionView): void {
-    this.canSend = isFree(session);
+    // While a turn runs, they wait in the queue of Claude Code, as a message in the chat does.
+    this.canSend = isFree(session) || isWorking(session);
+    this.reason = needsUser(session) ? "You can send after your answer to the question." : "You can send when the session runs.";
     this.showCount();
   }
 
@@ -141,7 +145,7 @@ export class Notes {
     this.send.disabled = notes === 0 || !this.canSend;
     this.send.dataset.notes = String(notes);
     if (notes === 0) this.hint.textContent = "Select a line to add a note.";
-    else this.hint.textContent = `${count(notes, "note")}${this.canSend ? "" : ". You can send when the session is done with its turn."}`;
+    else this.hint.textContent = `${count(notes, "note")}${this.canSend ? "" : `. ${this.reason}`}`;
   }
 
   private async sendAll(): Promise<void> {

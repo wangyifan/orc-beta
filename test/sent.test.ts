@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LATE_MS, type SentPrompt, SentPrompts, SETTLE_MS } from "../src/browser/sent.ts";
-import type { ChatFile, ChatQuote, ChatRow, PromptRow } from "../src/web/api.ts";
+import type { ChatFile, ChatQuote, ChatRow, PromptRow, QueuedView } from "../src/web/api.ts";
 import { addQuotes, shortQuote, splitQuotes } from "../src/web/quotes.ts";
 
 const at = (second: number) => `2026-12-29T10:00:${String(second).padStart(2, "0")}.000Z`;
@@ -14,7 +14,7 @@ test("the row of the transcript takes the place of the prompt", () => {
   const sent = new SentPrompts();
   sent.confirm([user(0, "old"), answer(1)]);
   sent.add("  hello\tyou\n");
-  assert.deepEqual(sent.rows(0), [{ id: -1, kind: "prompt", from: "user", text: "hello    you", note: "Sending", isLate: false }]);
+  assert.deepEqual(sent.rows(0), [{ id: -1, kind: "prompt", from: "user", text: "hello    you", sent: "sending" }]);
   sent.confirm([user(2, "hello    you")]);
   assert.deepEqual(shown(sent), []);
 });
@@ -153,8 +153,8 @@ test("a prompt without a row says so after 10 s, and stays as long as the sessio
   const sent = new SentPrompts();
   const prompt = sent.add("hello");
   prompt.sent = 1_000;
-  assert.equal(sent.rows(1_000 + LATE_MS - 1)[0]?.note, "Sending");
-  assert.equal(sent.rows(1_000 + LATE_MS)[0]?.note, "Sent, but not in the conversation yet");
+  assert.equal(sent.rows(1_000 + LATE_MS - 1)[0]?.sent, "sending");
+  assert.equal(sent.rows(1_000 + LATE_MS)[0]?.sent, "late");
   // The page asks for lost prompts only if the session is free. With an open question, nobody calls takeLost.
   assert.deepEqual(shown(sent, 60 * LATE_MS), ["hello"]);
   sent.confirm([user(0, "hello")]);
@@ -215,7 +215,7 @@ test("the row takes the place of a prompt with quotes, and both show the same", 
   const sent = new SentPrompts();
   sent.add("a");
   sent.add("why?", [], [quote("long ".repeat(100)), quote("two\n\nlines")]);
-  const { note, isLate, id, ...shown } = sent.rows(0)[1]!;
+  const { sent: state, id, ...shown } = sent.rows(0)[1]!;
   // The way of the prompt: the server writes it, and reads it back from the transcript.
   const { quotes, text } = splitQuotes(addQuotes([quote("long ".repeat(100)), quote("two\n\nlines")], "why?"));
   const row = user(1, text, { quotes: quotes.map(shortQuote) });
@@ -240,4 +240,51 @@ test("a lost prompt comes back with its whole quotes", () => {
   const long = quote("long ".repeat(100));
   sent.add("why?", [], [long]).sent = 0;
   assert.deepEqual(sent.takeLost(LATE_MS, 0)[0]?.quotes, [long]);
+});
+
+const waits = (id: number, text: string | undefined, second: number): QueuedView => ({ id, time: at(second), ...(text !== undefined && { prompt: { kind: "prompt", from: "user", text } }) });
+const states = (sent: SentPrompts, now = 0) => sent.rows(now).map(({ text, sent }) => [text, sent]);
+
+test("a prompt during a turn has the icon at once, until the queue of Claude Code has it", () => {
+  const sent = new SentPrompts();
+  sent.confirm([user(0, "old")]);
+  sent.add("free");
+  sent.add("one", [], [], true).sent = 0;
+  assert.deepEqual(states(sent), [["free", "sending"], ["one", "queued"]]);
+  assert.deepEqual(states(sent, LATE_MS), [["free", "sending"], ["one", "late"]]);
+  sent.confirm([], [waits(1, "one", 2)]);
+  assert.deepEqual(states(sent), [["free", "sending"]]);
+});
+
+test("two equal prompts need two places in the queue, and the list that comes again is no second place", () => {
+  const sent = new SentPrompts();
+  sent.add("again", [], [], true);
+  sent.add("again", [], [], true);
+  sent.confirm([], [waits(1, "again", 1)]);
+  sent.confirm([answer(2)], [waits(1, "again", 1)]);
+  assert.deepEqual(shown(sent), ["again"]);
+  // Claude reads the first one. The second one is still on its way.
+  sent.confirm([user(3, "again")], []);
+  assert.deepEqual(shown(sent), ["again"]);
+  sent.confirm([], [waits(2, "again", 4)]);
+  assert.deepEqual(shown(sent), []);
+});
+
+test("the row of a prompt that waited takes the place of no other prompt", () => {
+  const sent = new SentPrompts();
+  sent.confirm([user(0, "old")], [waits(1, "first", 1)]);
+  sent.add("second", [], [], true);
+  // The time of the row is the one of the click, before the time in the queue.
+  sent.confirm([{ ...user(3, "first"), time: "2026-12-29T10:00:00.960Z" }], []);
+  assert.deepEqual(shown(sent), ["second"]);
+});
+
+test("during a compaction, Claude Code does not tell the text, and the prompt is not lost", () => {
+  const sent = new SentPrompts();
+  sent.add("hello").sent = 0;
+  sent.confirm([], [waits(1, undefined, 1)]);
+  assert.deepEqual(states(sent, 9 * LATE_MS), [["hello", "queued"]]);
+  assert.deepEqual(sent.takeLost(9 * LATE_MS, 0), []);
+  sent.confirm([user(2, "hello")], []);
+  assert.deepEqual([shown(sent), sent.unknown], [[], 0]);
 });

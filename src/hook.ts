@@ -5,7 +5,7 @@ import { readControl, takeControl, userInstruction } from "./control.ts";
 import { tellLead } from "./mailbox.ts";
 import { type Activity, type ContextWindow, readState, type Role, sessionFiles, type SessionState, updateActivity } from "./state.ts";
 import { firstQuestion, planTitle, toolName } from "./tools.ts";
-import { hasJustMoved, noteConversation } from "./transcript.ts";
+import { hasJustMoved, hasNextTurn, noteConversation } from "./transcript.ts";
 import { shortQuote, splitQuotes } from "./web/quotes.ts";
 
 /** The fields that orc reads from the hook input of Claude Code. */
@@ -102,6 +102,11 @@ export function activityOf(event: string, input: HookInput, current: Activity): 
   }
 }
 
+/** Claude Code then begins the next turn with the prompts that waited, and runs no hook for it. */
+function endsTurn(event: string): boolean {
+  return event === "Stop" || event === "StopFailure" || event === "Interrupt";
+}
+
 function taskIds({ background_tasks: tasks = [] }: HookInput): string[] | undefined {
   const ids = tasks.flatMap(({ id }) => (typeof id === "string" ? [id] : []));
   return ids.length > 0 ? ids : undefined;
@@ -168,6 +173,10 @@ export function runHook(
     }
     const pid = Number(env.CLAUDE_PID) || undefined;
     noteConversation(files, { event, source: input.source, pid }, input.transcript_path);
+    // After the report: the turn has its result, but the session is not free. The daemon and the page must not see a free one.
+    if (activity && endsTurn(event) && input.transcript_path !== undefined && hasNextTurn(input.transcript_path, files.starts, event === "Interrupt")) {
+      updateActivity(file, { status: "working", fromQueue: true });
+    }
     // Last, so that a problem with the board stops nothing else. After noteInstruction, which can give the control to the user.
     if (current.role === "worker" && current.board !== undefined) printPosts(home, domain, session, current.board, event, input, print);
     return changed;

@@ -2,6 +2,7 @@
 const PATHS = {
   back: "M10 3 5 8l5 5",
   blocked: "M2 6v4h2l3.5 3V3L4 6zM12 4.75v3.75M12 11.2v.05",
+  clock: "M14 8A6 6 0 1 1 2 8a6 6 0 0 1 12 0zM8 4.75V8l2.25 1.5",
   close: "m4 4 8 8M12 4l-8 8",
   down: "M8 3v10M3.5 8.5 8 13l4.5-4.5",
   message: "M3 3.5h10v7.25H7.75L5 13.25v-2.5H3z",

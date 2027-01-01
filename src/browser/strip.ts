@@ -1,5 +1,9 @@
-/** The block is never lower than this, so that the mouse can hold it in a long chat. */
-export const MIN_BLOCK_PX = 24;
+/** The block is never lower than this, so that the user can find it in a long chat. */
+export const MIN_BLOCK_PX = 6;
+/** The mouse can hold the block in an area that is never lower than this. */
+export const GRAB_PX = 24;
+/** A press next to the block is a click until the mouse has moved this far. */
+const DRAG_PX = 3;
 /** A line of the strip has one pixel, and one pixel is free below it. */
 export const PITCH_PX = 2;
 /** A message of the user is never smaller than this, so that it stays a landmark in a long chat. Without the gap, many of them would be one area. */
@@ -22,6 +26,12 @@ interface Span {
   height: number;
 }
 
+/** The place of a message of the user in the strip. A small one is higher than in the chat, with its true place in the middle. */
+function ownSpan(row: Span, scale: number): Span {
+  const height = Math.max(OWN_PX.height, row.height * scale);
+  return { top: Math.max(0, (row.top + row.height / 2) * scale - height / 2), height };
+}
+
 const clamp = (value: number, most: number) => Math.max(0, Math.min(value, most));
 
 /** False if the chat fits on the screen. Browsers round, so a rest of one pixel does not count. */
@@ -29,37 +39,54 @@ export function canScroll({ height, content }: ChatView): boolean {
   return height > 0 && content - height > 1;
 }
 
-/** The place of the block in the strip. At the ends of the chat, it is exactly at the ends of the strip. */
+/**
+ * The place of the block in the strip: what is on the screen, in the same scale as the marks. Only in a very long chat, the
+ * block is higher than that, and then the true place is in its middle.
+ */
 export function blockOf({ height, content, scroll }: ChatView): Span {
-  const size = Math.min(height, Math.max(MIN_BLOCK_PX, (height * height) / content));
-  return { top: clamp(scroll / (content - height), 1) * (height - size), height: size };
+  const scale = height / content;
+  const size = Math.min(height, Math.max(MIN_BLOCK_PX, height * scale));
+  const middle = (clamp(scroll, content - height) + height / 2) * scale;
+  return { top: clamp(middle - size / 2, height - size), height: size };
 }
 
 /** The mouse holds the block. All places of the mouse count from the top of the strip, and can be outside of it. */
 export class Hold {
-  /** The distance from the top of the block to the mouse. */
+  /** The distance from the true place of the first visible line to the mouse. */
   private readonly offset: number;
   /** Where the chat has to scroll. */
   scroll: number;
   /** True if the user has moved the block to the end. */
   isAtEnd = false;
+  /** Where the chat has to scroll if the button goes up now: the press was a click next to the block. */
+  click: number | undefined;
+  private readonly start: number;
 
-  /** A press next to the block first brings that place of the conversation to the middle of the screen. */
-  constructor(y: number, view: ChatView) {
-    const block = blockOf(view);
-    const isOnBlock = y >= block.top && y < block.top + block.height;
+  /**
+   * A press brings that place of the conversation to the middle of the screen. But the block can be too low for the mouse.
+   * So directly above and below it, the chat waits: a drag from there moves the block, and only a click goes to the place.
+   */
+  constructor(start: number, view: ChatView) {
+    this.start = start;
+    const { top, height } = blockOf(view);
+    const near = Math.max(0, GRAB_PX - height) / 2;
+    const isOnBlock = start >= top && start < top + height;
+    const isNear = start >= top - near && start < top + height + near;
     const most = view.content - view.height;
-    this.scroll = isOnBlock ? view.scroll : clamp((y * view.content) / view.height - view.height / 2, most);
+    const place = clamp((start * view.content) / view.height - view.height / 2, most);
+    this.scroll = isNear ? view.scroll : place;
+    if (isNear && !isOnBlock) this.click = place;
     this.isAtEnd = this.scroll >= most - 1;
-    this.offset = y - (isOnBlock ? block.top : blockOf({ ...view, scroll: this.scroll }).top);
+    this.offset = start - (this.scroll * view.height) / view.content;
   }
 
   /** The conversation can have grown since the last move. The block still stays under the mouse. */
   move(y: number, view: ChatView): void {
-    const way = view.height - blockOf(view).height;
-    const part = way > 0 ? clamp((y - this.offset) / way, 1) : 0;
-    this.scroll = part * (view.content - view.height);
-    this.isAtEnd = part === 1;
+    if (this.click !== undefined && Math.abs(y - this.start) < DRAG_PX) return;
+    this.click = undefined;
+    const most = view.content - view.height;
+    this.scroll = clamp(((y - this.offset) * view.content) / view.height, most);
+    this.isAtEnd = this.scroll === most;
   }
 }
 
@@ -102,11 +129,12 @@ export function marksOf<T extends Row>(rows: Iterable<T>, partsOf: (row: T) => P
     const height = row.height * scale.y;
     if (row.kind === "own") {
       const last = own.at(-1);
-      const start = last ? Math.max(top, last.top + last.height + OWN_PX.gap) : top;
+      const place = ownSpan(row, scale.y);
+      const start = last ? Math.max(place.top, last.top + last.height + OWN_PX.gap) : place.top;
       // One that has no place of its own is at the mark before it. The tooltip knows both.
-      if (start === top || start < top + height) {
+      if (start === place.top || start < top + height) {
         const size = Math.min(width, Math.max(OWN_PX.width, row.width * scale.x));
-        own.push({ paint: "own", left: width - size, width: size, top: start, height: Math.max(OWN_PX.height, top + height - start) });
+        own.push({ paint: "own", left: width - size, width: size, top: start, height: Math.max(OWN_PX.height, place.top + place.height - start) });
       }
       free = Math.max(free, Math.ceil((top + height) / PITCH_PX));
       continue;
@@ -134,10 +162,9 @@ export function marksOf<T extends Row>(rows: Iterable<T>, partsOf: (row: T) => P
   return [...marks, ...own];
 }
 
-/** The last message of the user that begins above the mouse. A message that begins in the pixel of the mouse counts too. */
+/** The last message of the user whose mark begins above the mouse. One that begins in the pixel of the mouse counts too. */
 export function ownAbove<T extends Row>(rows: T[], y: number, { height, content }: ChatView): T | undefined {
-  const place = ((y + 1) * content) / height;
-  return rows.findLast(({ kind, top }) => kind === "own" && top < place);
+  return rows.findLast((row) => row.kind === "own" && ownSpan(row, height / content).top < y + 1);
 }
 
 /** The first line of a message that is not empty. A message can have only files. */

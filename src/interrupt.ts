@@ -128,7 +128,7 @@ function runsTurn({ config, env }: Context, { domain, name, state }: Session, sc
 async function waitForStop(context: Context, session: Session, before: string | undefined, pressed: number): Promise<boolean> {
   const { domain, name } = session;
   for (let quiet = 0; ; ) {
-    if (lastWrite(context, session) !== before && isIdle(context, session)) return true;
+    if (lastWrite(context, session) !== before && (isIdle(context, session) || hasBegunNext(context, session))) return true;
     const screen = await context.tmux.captureScreen(domain, name);
     quiet = inputBoxText(screen) !== undefined && !runsTurn(context, session, screen) ? quiet + 1 : 0;
     // Claude Code can be between two screens.
@@ -156,6 +156,11 @@ async function runsNewTurn(context: Context, session: Session): Promise<boolean>
   // Not over the end of that turn, or over a question.
   if (lastWrite(context, session) === before) updateActivity(file, { status: "working" });
   return true;
+}
+
+/** True if the hook has seen that a prompt that waited begins the next turn. */
+function hasBegunNext({ config }: Context, { domain, name, state }: Session): boolean {
+  return state !== undefined && readState(sessionFiles(config.home, domain, name).state).fromQueue === true;
 }
 
 function isIdle({ config }: Context, { domain, name, state }: Session): boolean {

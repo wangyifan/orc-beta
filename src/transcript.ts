@@ -4,6 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { replaceFile } from "./files.ts";
 import { isRunning } from "./process.ts";
 import { conversationFile, LEAD, presentFile, readState, type Role, sessionFiles, type SessionState, updateConversation, type WorkerState } from "./state.ts";
+import { startsNextTurn } from "./waiting-prompts.ts";
 
 const FIRST_TAIL = 64 * 1024;
 const MAX_HEAD = 1024 * 1024;
@@ -33,9 +34,11 @@ export interface TranscriptRecord {
   customTitle?: string;
   /** The id of the conversation that goes on with this one, for example after a move to the background. */
   continuedInSessionId?: string;
-  /** In a record of the type "queue-operation": what Claude Code will tell Claude, for example the end of a background task. */
+  /** In a record of the type "queue-operation": what Claude Code will tell Claude, such as a prompt or the end of a background task. */
   operation?: string;
   content?: unknown;
+  /** In a prompt: "typed", "queued" for one that waited for the end of a turn, and others. */
+  promptSource?: string;
   message?: { id?: string; model?: string; usage?: Usage; stop_reason?: string | null; content?: string | Block[] };
   attachment?: { type?: string; prompt?: string | Block[] };
 }
@@ -109,6 +112,8 @@ interface Start {
   pid?: number | undefined;
   /** False for a session that the user started from the list of agents in the terminal. It gets the same settings. */
   isOwn: boolean;
+  /** ISO 8601. Absent if an older version of orc noted it. */
+  time?: string | undefined;
 }
 
 /** What tells the conversations of a lead or a worker from those of others. */
@@ -137,17 +142,23 @@ const OTHER = "other";
 
 /** Notes that orc starts a session in tmux. The next start of a conversation is this session. */
 export function noteLaunch(file: string): void {
-  appendFileSync(file, `${LAUNCH}\n`);
+  appendFileSync(file, `${LAUNCH} ${new Date().toISOString()}\n`);
 }
 
-/** Returns all starts, oldest first. `launched` is true if orc has started the session since the last one. */
-function readStarts(file: string): { starts: Start[]; launched: boolean } {
+/** Returns all starts, oldest first. `launched` is the time if orc has started the session since the last one. */
+function readStarts(file: string): { starts: Start[]; launched: string | undefined } {
   const lines = (readLine(file) ?? "").split("\n");
   const starts = lines.flatMap((line): Start[] => {
-    const [id = "", process, role] = line.split(" ");
-    return ID.test(id) ? [{ id, pid: Number(process) || undefined, isOwn: role !== OTHER }] : [];
+    const [id = "", process, role, time] = line.split(" ");
+    return ID.test(id) ? [{ id, pid: Number(process) || undefined, isOwn: role !== OTHER, time }] : [];
   });
-  return { starts, launched: lines.at(-1) === LAUNCH };
+  const [word, time = ""] = lines.at(-1)?.split(" ") ?? [];
+  return { starts, launched: word === LAUNCH ? time : undefined };
+}
+
+/** Returns the times when a conversation started or went on in a new process, as far as orc knows them. */
+export function startTimes(file: string, id: string): string[] {
+  return readStarts(file).starts.flatMap((start) => (start.id === id && start.time ? [start.time] : []));
 }
 
 /**
@@ -180,8 +191,9 @@ function noteStart(file: string, role: Role, id: string, { event, source, pid }:
   const known = starts.findLast((start) => pid !== undefined && start.pid === pid) ?? starts.findLast((start) => start.id === id);
   if (event !== "SessionStart" || source === "compact") return known?.isOwn ?? true;
   // orc starts a session in tmux, and it goes to the background as "fork". So any other "startup" is a new session.
-  const isOwn = launched || (source !== "startup" && (known?.isOwn ?? true));
-  appendFileSync(file, `${id} ${pid ?? "-"} ${isOwn ? role : OTHER}\n`);
+  const isOwn = launched !== undefined || (source !== "startup" && (known?.isOwn ?? true));
+  // The time before the start: a prompt can wait already while this hook runs.
+  appendFileSync(file, `${id} ${pid ?? "-"} ${isOwn ? role : OTHER} ${launched || new Date().toISOString()}\n`);
   return isOwn;
 }
 
@@ -404,12 +416,33 @@ export function readPart(path: string, start: number, length: number): string {
 
 export function readBytes(path: string, start: number, end: number): Buffer {
   const buffer = Buffer.alloc(end - start);
+  return buffer.subarray(0, readInto(buffer, path, start));
+}
+
+/** Returns the number of bytes. It is smaller than the buffer at the end of the file. */
+export function readInto(buffer: Buffer, path: string, start: number): number {
   const file = openSync(path, "r");
   try {
-    return buffer.subarray(0, readSync(file, buffer, 0, buffer.length, start));
+    return readSync(file, buffer, 0, buffer.length, start);
   } finally {
     closeSync(file);
   }
+}
+
+/** Returns the records of the last turn. Older ones can stand before them. */
+function readLastTurn(path: string): TranscriptRecord[] {
+  const { size } = statSync(path);
+  for (let length = FIRST_TAIL; ; length *= 8) {
+    const records = readTail(path, length).flatMap((line) => parseRecord(line) ?? []);
+    // Several prompts can wait for the end of one turn, and a command between them makes more than one turn of them.
+    const hasStart = records.some(({ type, promptSource = "queued" }) => type === "user" && promptSource !== "queued");
+    if (hasStart || length >= size) return records;
+  }
+}
+
+/** True if a prompt that waited begins the next turn now, directly after the end of a turn. `byUser` is true if the user stopped it. */
+export function hasNextTurn(path: string, starts: string, byUser: boolean): boolean {
+  return statSync(path, { throwIfNoEntry: false }) !== undefined && startsNextTurn(readLastTurn(path), startTimes(starts, basename(path, ".jsonl")), byUser);
 }
 
 function readConversation(path: string): Conversation {

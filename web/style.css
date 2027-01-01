@@ -295,8 +295,30 @@ time {
   gap: var(--s2);
 }
 
-.problem {
+.lines {
   grid-column: 1 / -1;
+}
+
+/* An update is no error, and it does not wait for the user as a session does. So it has neither red nor amber. */
+.build {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  padding: var(--s2) var(--s4);
+  background: var(--active);
+  color: var(--ink);
+}
+
+.build button {
+  flex: none;
+}
+
+.build code {
+  white-space: nowrap;
+}
+
+.problem {
   padding: var(--s2) var(--s4);
   background: var(--removed);
   color: var(--error-text);
@@ -1549,11 +1571,33 @@ main {
   white-space: nowrap;
 }
 
-/* The long note has no place there on a phone. */
-.prompt.sent.late small {
+/* A long note has no place there on a phone. */
+.prompt.sent.late small,
+.prompt.unread small {
   position: static;
   display: block;
   white-space: normal;
+}
+
+/* Claude has not read it yet: a clock in place of a word, and a paler bar. */
+.prompt.sent.queued[data-from="user"] {
+  --own: color-mix(in srgb, light-dark(#2f6fd6, #6ea8ff) 45%, var(--lifted));
+}
+
+/* In the middle of the last line. */
+.prompt.sent.queued small {
+  bottom: var(--s4);
+}
+
+.prompt.sent.queued .icon {
+  display: block;
+}
+
+/* A message of the lead has the full width, so the clock stands in its corner. */
+.prompt.sent.queued[data-from="lead"] small {
+  top: var(--s3);
+  right: var(--s4);
+  bottom: auto;
 }
 
 .event {
@@ -1792,7 +1836,7 @@ main {
   position: absolute;
   top: 0;
   width: 100%;
-  border: 1px solid light-dark(rgb(0 0 0 / 55%), rgb(255 255 255 / 60%));
+  border: 1px solid light-dark(rgb(0 0 0 / 80%), rgb(255 255 255 / 90%));
   border-radius: var(--r1);
   background: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 14%));
 }

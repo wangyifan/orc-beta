@@ -72,7 +72,7 @@ If something does not work:
 make beta-update
 ```
 
-It gets the new version, builds it, and restarts the services and all leads that run. It changes nothing if you have local changes. If a step fails, it stops and says what runs now. If a lead refuses the restart, it prints the command for later. Then reload the page in each browser. Workers that run keep what they had at their start.
+It gets the new version, builds it, and restarts the services and all leads that run. It changes nothing if you have local changes. If a step fails, it stops and says what runs now. If a lead refuses the restart, it prints the command for later. Then [reload the page](web-ui.md#after-an-update) in each browser. Workers that run keep what they had at their start.
 
 An older version does not have this target. Run `git pull && make build && orc service install` there, and then the steps below.
 
@@ -80,7 +80,7 @@ An older version does not have this target. Run `git pull && make build && orc s
 
 - **Without systemd**, `orc service install` refuses, because a daemon runs outside of the service. Stop `orc daemon` and `orc web`, and start both again. With the tmux server of [Setup by an agent](agent-setup.md#6-start-the-services), run `tmux -L orcd kill-server` and the two `tmux` commands from there.
 - **Restart each lead** with `orc lead restart <domain>`. A lead gets new rules for its role and new permission rules only at its start. It continues its conversation. The command refuses while the lead is in a turn or has a question for you, so run it again later. `make restart-leads` does this for all leads.
-- Workers that run keep what they had at their start. Reload the page in each browser.
+- Workers that run keep what they had at their start. [Reload the page](web-ui.md#after-an-update) in each browser.
 
 ### Update orc from an archive
 

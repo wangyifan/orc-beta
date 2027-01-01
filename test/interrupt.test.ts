@@ -116,6 +116,17 @@ fast("a message that waited starts a turn: the status says so, and a second call
   assert.deepEqual(keys, [...STOP, ...STOP]);
 });
 
+fast("the hook sees the next turn before orc does, and the stop still counts", async () => {
+  const time = new Date(Date.now() + 1_000).toISOString();
+  onEscape = () => {
+    const transcript_path = f.writeTranscript("t", "a", [PROMPT, { type: "queue-operation", operation: "enqueue", timestamp: time, content: "next" }]);
+    runHook("Interrupt", () => JSON.stringify({ transcript_path }), { ORC_HOME: f.home, ORC_DOMAIN: "web", ORC_SESSION: "t" });
+  };
+  assert.equal(await interrupt(), "stopped the turn of web/t\n  a message that waited has started a new turn");
+  assert.equal(readState(state()).status, "working");
+  assert.deepEqual(keys, STOP);
+});
+
 fast("the status stays idle while other hooks of the user run after the stop", async () => {
   onEscape = () => {
     hook("Interrupt");
