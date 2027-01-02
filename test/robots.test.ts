@@ -53,7 +53,7 @@ test("the repo has a picture for each flower and each bird, and no other", () =>
   for (const [set, colors] of Object.entries(EXTRA_PICTURES)) {
     const files = readdirSync(join(import.meta.dirname, "../web", set)).sort();
     assert.deepEqual(files, Object.keys(colors).map((name) => `${name}.webp`).sort());
-    assert.equal(files.length, 10);
+    assert.equal(files.length, 15);
   }
 });
 

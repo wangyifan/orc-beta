@@ -136,8 +136,10 @@ export class Fixture {
   }
 
   git(cwd: string, ...args: string[]): string {
-    const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
-    return execFileSync("git", ["-C", cwd, ...identity, ...args], { encoding: "utf8", stdio: "pipe" }).trim();
+    // Since git 2.47, the maintenance after a commit goes on in the background when git has ended. It removes its lock file
+    // from .git/objects then, and a copy of the repo at that moment fails.
+    const config = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "maintenance.auto=false"];
+    return execFileSync("git", ["-C", cwd, ...config, ...args], { encoding: "utf8", stdio: "pipe" }).trim();
   }
 
   worktree(task: string): string {

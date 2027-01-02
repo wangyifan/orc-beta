@@ -16,6 +16,11 @@ export const EXTRA_PICTURES = {
     cosmos: "#bc337c",
     hellebore: "#8d9d32",
     passionflower: "#168385",
+    anemone: "#303745",
+    rose: "#f99c65",
+    cornflower: "#3347c9",
+    daffodil: "#f8db68",
+    pansy: "#b15723",
   },
   birds: {
     cardinal: "#dc3628",
@@ -28,6 +33,11 @@ export const EXTRA_PICTURES = {
     hummingbird: "#128846",
     hoopoe: "#de7935",
     starling: "#823c94",
+    macaw: "#156eb8",
+    crane: "#c53531",
+    "mandarin-duck": "#df6e36",
+    raven: "#2f3449",
+    shoebill: "#666e85",
   },
 };
 

@@ -435,8 +435,9 @@ test("a key that cannot take the worker over does not reach tmux", async (t) => 
 
 test("an open web terminal does not keep the control, but `orc attach` does", async (t) => {
   // A real client process, because the daemon finds its mark in the environment. The program must not belong to
-  // macOS, which hides the environment of its own programs.
-  const program = `#!/bin/sh\necho ready\nexec '${process.execPath}' -e 'setTimeout(() => {}, 60000)'\n`;
+  // macOS, which hides the environment of its own programs. Node itself says "ready": the environment is empty for a
+  // moment during the exec.
+  const program = `#!/bin/sh\nexec '${process.execPath}' -e 'console.log("ready"); setTimeout(() => {}, 60000)'\n`;
   writeFileSync(join(f.root, "bin/tmux"), program, { mode: 0o755 });
   const path = process.env.PATH;
   process.env.PATH = `${join(f.root, "bin")}:${path}`;

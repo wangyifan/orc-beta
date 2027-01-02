@@ -369,7 +369,7 @@ test("a wrong picture leaves the letters, and the log says why one time", async 
   assert.match(await problem(), /^warning: "avatar" in domains\/web\.yaml: \/.*robot\.webp does not exist\. The page shows letters for this lead\.$/);
   assert.match(await problem("robot.webp"), /must be an absolute path or start with ~\//);
   assert.match(await problem("5"), /must be an absolute path or start with ~\//);
-  assert.match(await problem("locksmit"), /"none" or the name of a robot \(builder, scout, .*, miner\), a flower \(poppy, iris, .*, passionflower\) or a bird \(cardinal, kingfisher, .*, starling\)\. The page shows letters/);
+  assert.match(await problem("locksmit"), /"none" or the name of a robot \(builder, scout, .*, miner\), a flower \(poppy, iris, .*, pansy\) or a bird \(cardinal, kingfisher, .*, shoebill\)\. The page shows letters/);
   assert.match(await problem("popy"), /, a flower \(poppy, /);
   assert.match(await problem("owls"), /or a bird \(cardinal, /);
   assert.match(await problem(f.root), /is not a file/);

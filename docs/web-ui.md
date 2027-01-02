@@ -171,7 +171,7 @@ The ten robots:
 | `archivist` | green, reads a long strip of paper | `surveyor` | olive, on a wheel, with a flag |
 | `rigger` | ochre, hangs on ropes with a brush | `miner` | coral, on many legs, with a digging arm |
 
-The ten flowers are watercolors, seen from above. orc never chooses one by itself, so a lead has a flower only if its domain file names it:
+The fifteen flowers are watercolors, seen from above. orc never chooses one by itself, so a lead has a flower only if its domain file names it:
 
 | Name | Picture | Name | Picture |
 |---|---|---|---|
@@ -180,8 +180,11 @@ The ten flowers are watercolors, seen from above. orc never chooses one by itsel
 | `sunflower` | yellow, with a brown center | `cosmos` | magenta, with a small yellow center |
 | `hydrangea` | blue, a ball of small flowers | `hellebore` | green, with dark red edges |
 | `tiger-lily` | orange, with dark spots | `passionflower` | white and teal, with a violet center |
+| `anemone` | white, with a large blue-black center | `daffodil` | light yellow, with an orange ring in the middle |
+| `rose` | apricot, with many round petals | `pansy` | copper, with a black and yellow center |
+| `cornflower` | dark blue, a ragged star | | |
 
-The ten birds are watercolors too, each with its head and breast. orc never chooses one by itself either:
+The fifteen birds are watercolors too, each with its head and breast. orc never chooses one by itself either:
 
 | Name | Picture | Name | Picture |
 |---|---|---|---|
@@ -190,6 +193,9 @@ The ten birds are watercolors too, each with its head and breast. orc never choo
 | `oriole` | yellow, with a black wing | `hummingbird` | green, with a magenta throat |
 | `owl` | light brown, with a white face like a heart | `hoopoe` | orange, with a large crest and a curved beak |
 | `flamingo` | pink, with a curved neck | `starling` | violet, with a white belly |
+| `macaw` | blue and yellow, with a large black beak | `raven` | blue-black, with a thick beak |
+| `crane` | white and black, with a red cap and a long neck | `shoebill` | blue-grey, with a huge pale beak |
+| `mandarin-duck` | orange and purple, with a white band over the eye | | |
 
 A flower and a bird are square, so they fill the whole square on the page, without a color at the left.
 
