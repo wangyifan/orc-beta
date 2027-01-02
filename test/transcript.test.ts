@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { ChatReader } from "../src/chat.ts";
@@ -11,6 +11,7 @@ import { runRead } from "../src/read.ts";
 import { runResume } from "../src/resume.ts";
 import { runRm } from "../src/sessions.ts";
 import { readState, sessionFiles, updateActivity } from "../src/state.ts";
+import { hasGoneOn, isWorking, linesFromEnd, presentPlace, readSession } from "../src/transcript.ts";
 import { Fixture } from "./fixture.ts";
 
 let f: Fixture;
@@ -197,4 +198,62 @@ test("a transcript that is gone does not stop anything", async () => {
   rmSync(gone);
   assert.deepEqual(chat("lead"), ["old"]);
   assert.match(await restart(), new RegExp(`--resume ${OLD}`));
+});
+
+test("reads the lines of a file from its end, also with lines that are longer than one part", () => {
+  const file = join(f.root, "lines");
+  // Each letter has 3 bytes, so parts also end in the middle of a letter.
+  const lines = ["first", "字".repeat(1_000_000), "", "a".repeat(64 * 1024), "字".repeat(50_000), "half a li"];
+  for (const text of [lines.join("\n"), `${lines.join("\n")}\n`, "\n", "one"]) {
+    writeFileSync(file, text);
+    const found = [...linesFromEnd(file)];
+    assert.ok(found.map(({ line }) => line).reverse().join("\n") === text);
+    for (const { line, end } of found) assert.ok(readFileSync(file).subarray(0, end).toString().endsWith(line));
+  }
+});
+
+/** A transcript from before the start of a worker does not count. */
+const later = (text: string) => turn(text, -2);
+
+test("finds the last answers and the open turn behind large results of tools", async () => {
+  await f.startWorker();
+  const state = readState(sessionFiles(f.home, "web", "t").state);
+  const result = { type: "user", message: { content: [{ type: "tool_result", content: "x".repeat(1_500_000) }] } };
+  const path = f.writeTranscript("t", PRESENT, [...later("one"), ...later("two"), ...later("three")]);
+  assert.deepEqual(readSession(f.env, state, 2), { answers: ["two", "three"], working: false });
+  appendFileSync(path, [result, result].map((record) => `${JSON.stringify(record)}\n`).join(""));
+  assert.deepEqual(readSession(f.env, state, 2), { answers: ["two", "three"], working: true });
+  assert.deepEqual(readSession(f.env, state, 9).answers, ["one", "two", "three"]);
+  assert.equal(isWorking(f.env, state), true);
+});
+
+test("a conversation goes on with a prompt, a new answer or a new transcript, but not with a command", async () => {
+  await f.startWorker();
+  const state = readState(sessionFiles(f.home, "web", "t").state);
+  const command = { type: "user", message: { content: "<command-name>/model</command-name>" } };
+  const block = (text: string, id: string) => ({ type: "assistant", message: { id, stop_reason: "end_turn", content: [{ type: "text", text }] } });
+  const goesOn = (before: unknown[], after: unknown[]) => {
+    const path = f.writeTranscript("t", PRESENT, before);
+    const place = presentPlace(f.env, state);
+    appendFileSync(path, after.map((record) => `${JSON.stringify(record)}\n`).join(""));
+    return hasGoneOn(f.env, state, place);
+  };
+  const nothing = presentPlace(f.env, state);
+  assert.equal(hasGoneOn(f.env, state, nothing), false);
+  assert.equal(goesOn(later("a"), []), false);
+  assert.equal(goesOn(later("a"), [command, { type: "mode" }]), false);
+  assert.equal(goesOn(later("a"), later("b").slice(0, 1)), true);
+  assert.equal(goesOn(later("a"), later("b")), true);
+  // The second block of the answer that was there before.
+  assert.equal(goesOn(later("a"), [block("more", "a")]), false);
+  // A prompt that waits during a turn.
+  assert.equal(goesOn(later("a").slice(0, 1), [{ type: "queue-operation", operation: "enqueue", content: "b" }]), true);
+  // A file without a message is there before the first prompt, and a question can still come.
+  assert.equal(goesOn([{ type: "mode" }], [{ type: "mode" }]), false);
+  assert.equal(hasGoneOn(f.env, state, nothing), false);
+  assert.equal(goesOn([], later("a")), true);
+
+  const place = presentPlace(f.env, state);
+  f.writeTranscript("t", NEXT, [command], -9);
+  assert.equal(hasGoneOn(f.env, { ...state, conversation: NEXT } as typeof state, place), true);
 });

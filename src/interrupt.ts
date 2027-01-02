@@ -7,7 +7,7 @@ import { inputBoxText, showsInterruptKey } from "./screen.ts";
 import { lockInput } from "./send.ts";
 import { findSession, requireRunning, type Session, takeOver } from "./sessions.ts";
 import { readState, sessionFiles, updateActivity } from "./state.ts";
-import { readSession } from "./transcript.ts";
+import { isWorking } from "./transcript.ts";
 
 /** Claude Code stops in about 0.1 s. Hooks of the user can make it slower. */
 const TIMEOUT_MS = 5_000;
@@ -118,7 +118,7 @@ function runsTurn({ config, env }: Context, { domain, name, state }: Session, sc
   if (showsInterruptKey(screen)) return true;
   if (!state) return false;
   const now = readState(sessionFiles(config.home, domain, name).state);
-  return now.status === "working" && readSession(env, now).working;
+  return now.status === "working" && isWorking(env, now);
 }
 
 /**
@@ -152,7 +152,7 @@ async function runsNewTurn(context: Context, session: Session): Promise<boolean>
   if (!showsInterruptKey(await tmux.captureScreen(domain, name))) return false;
   const now = readState(file);
   if (now.status === "working") return true;
-  if (!isIdle(context, session) || !readSession(env, now).working) return false;
+  if (!isIdle(context, session) || !isWorking(env, now)) return false;
   // Not over the end of that turn, or over a question.
   if (lastWrite(context, session) === before) updateActivity(file, { status: "working" });
   return true;

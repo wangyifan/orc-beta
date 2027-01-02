@@ -12,7 +12,7 @@ import { inputBoxText } from "./screen.ts";
 import { findSession, requireRunning, type Session } from "./sessions.ts";
 import { LEAD } from "./state.ts";
 import type { Tmux } from "./tmux.ts";
-import { readSession } from "./transcript.ts";
+import { hasGoneOn, type Place, presentPlace } from "./transcript.ts";
 
 // Long enough for claude to start, because `orc send` can follow `orc new` directly.
 const TIMEOUT_MS = 10_000;
@@ -49,11 +49,11 @@ export async function sendPrompt(context: Context, address: string, text: string
     } else if (mustWait(context, session)) return holdText(context, session, text);
   }
   if (text.includes("\t")) context.warn("Claude Code replaces tabs in pasted text with spaces");
-  const answersBefore = state ? readSession(context.env, state).answers.length : 0;
+  const before = state && presentPlace(context.env, state);
   // A lead knows without a tag that its prompts come from the user. A command must start with "/".
   const tag = state?.role === "worker" && !text.startsWith("/") ? `${scope === undefined ? TAGS.user : TAGS.lead} ` : "";
   await lockInput(home, domain, name, () => sendText(context.tmux, domain, name, tag + text));
-  if (!state || !(await opensQuestion(context, session, answersBefore))) return context.print(`sent to ${domain}/${name}`);
+  if (!before || !(await opensQuestion(context, session, before))) return context.print(`sent to ${domain}/${name}`);
   context.print(`sent, but ${domain}/${name} now asks the user a question`);
   context.print("  only the user can answer it. Claude can still get your text after that, so look at `orc ls` before you send it again");
 }
@@ -78,14 +78,14 @@ async function holdText(context: Context, { domain, name }: Session, text: strin
  * never answered, so the end of the wait is not an error.
  * Returns true if Claude Code asks the user something instead, for example after a change of the account.
  */
-async function opensQuestion(context: Context, session: Session, answersBefore: number): Promise<boolean> {
+async function opensQuestion(context: Context, session: Session, before: Place): Promise<boolean> {
   const deadline = Date.now() + TRANSCRIPT_TIMEOUT_MS;
   for (;;) {
-    const { answers, working } = session.state ? readSession(context.env, session.state) : { answers: [], working: false };
+    const isSeen = session.state !== undefined && hasGoneOn(context.env, session.state, before);
     const present = await readPresent(context, session);
     // After an answer in a terminal, the state can still say "permission" without a dialog.
     if (asksUser(present) && present.dialog) return true;
-    if (working || answers.length !== answersBefore || Date.now() >= deadline) return false;
+    if (isSeen || Date.now() >= deadline) return false;
     await sleep(POLL_MS);
   }
 }

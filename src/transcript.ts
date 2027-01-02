@@ -7,13 +7,15 @@ import { conversationFile, LEAD, presentFile, readState, type Role, sessionFiles
 import { startsNextTurn } from "./waiting-prompts.ts";
 
 const FIRST_TAIL = 64 * 1024;
+/** The largest part that orc reads at a time on its way back from the end of a file. */
+const MAX_PART = 1024 * 1024;
 const MAX_HEAD = 1024 * 1024;
 const MOVE_MS = 10_000;
 /** The id of a conversation is a part of a path and of a command. */
 const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export interface Conversation {
-  /** The final text of each finished turn, oldest first. */
+  /** The final text of the last finished turns, oldest first. */
   answers: string[];
   /** True if there is a prompt or tool call after the last answer. */
   working: boolean;
@@ -272,9 +274,49 @@ function endedTasks(path: string, since: number): string[] {
   }
 }
 
-export function readSession(env: NodeJS.ProcessEnv, state: SessionState): Conversation {
+/** Reads the last `count` answers of a session. */
+export function readSession(env: NodeJS.ProcessEnv, state: SessionState, count: number): Conversation {
   const newest = sessionTranscript(env, state);
-  return newest === undefined ? { answers: [], working: false } : readConversation(newest);
+  return newest === undefined ? { answers: [], working: false } : readConversation(newest, count);
+}
+
+/** True if there is a prompt or tool call after the last answer. */
+export function isWorking(env: NodeJS.ProcessEnv, state: SessionState): boolean {
+  const path = sessionTranscript(env, state);
+  return path !== undefined && (lastMessage(path)?.working ?? false);
+}
+
+/** The end of a conversation at some moment. */
+export interface Place {
+  /** Absent if the conversation had no message. */
+  path?: string;
+  /** In bytes. */
+  size: number;
+  /** The id of the last message, if it is an answer. Its next block belongs to the same answer. */
+  answerId?: string | undefined;
+}
+
+export function presentPlace(env: NodeJS.ProcessEnv, state: SessionState): Place {
+  const path = sessionTranscript(env, state);
+  if (path === undefined) return { size: 0 };
+  const { size } = statSync(path);
+  const last = lastMessage(path, size);
+  return last ? { path, size, answerId: last.text === undefined ? undefined : last.id } : { size: 0 };
+}
+
+/** True if Claude works now, or if there is a new answer or another conversation since `before`. */
+export function hasGoneOn(env: NodeJS.ProcessEnv, state: SessionState, before: Place): boolean {
+  const path = sessionTranscript(env, state);
+  if (before.path !== undefined && path !== before.path) return true;
+  if (path === undefined) return false;
+  let isLast = true;
+  for (const { id, text, working, end } of messagesFromEnd(path)) {
+    if (isLast && working) return true;
+    isLast = false;
+    if (end <= before.size) return false;
+    if (text !== undefined && (id === undefined || id !== before.answerId)) return true;
+  }
+  return false;
 }
 
 /** True if there is something to continue. After a crash, that can be a prompt without an answer. */
@@ -284,7 +326,7 @@ export function hasConversation({ answers, working }: Conversation): boolean {
 
 /** Returns the id that `claude --resume` needs, or undefined if there is nothing to continue. */
 export function conversationToResume(transcripts: string[]): string | undefined {
-  if (!transcripts.some((path) => hasConversation(readConversation(path)))) return undefined;
+  if (!transcripts.some((path) => hasConversation(readConversation(path, 1)))) return undefined;
   // After /clear, the present conversation has only that command, and Claude Code can resume it. A file without any message does not count.
   const present = transcripts.find((path) => readEnd(path)?.time !== undefined);
   return present && basename(present, ".jsonl");
@@ -292,7 +334,7 @@ export function conversationToResume(transcripts: string[]): string | undefined 
 
 /** Returns the path of the last transcript of a lead with a conversation, also from before `orc lead new`. */
 export function newestConversation(env: NodeJS.ProcessEnv, directory: string): string | undefined {
-  return leadTranscripts(env, directory, 0).find((path) => hasConversation(readConversation(path)));
+  return leadTranscripts(env, directory, 0).find((path) => hasConversation(readConversation(path, 1)));
 }
 
 /** Leaves all present conversations of a lead behind. Returns a function that brings them back. */
@@ -445,30 +487,78 @@ export function hasNextTurn(path: string, starts: string, byUser: boolean): bool
   return statSync(path, { throwIfNoEntry: false }) !== undefined && startsNextTurn(readLastTurn(path), startTimes(starts, basename(path, ".jsonl")), byUser);
 }
 
-function readConversation(path: string): Conversation {
+/** Reads from the end, and only as far as it must: a transcript can have 250 MB. */
+function readConversation(path: string, count: number): Conversation {
+  /** The newest one first. */
   const answers: string[] = [];
-  let working = false;
+  let working: boolean | undefined;
   let answerId: string | undefined;
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    const record = parseRecord(line);
-    if (!record?.message || record.isMeta || record.isSidechain) continue;
-    const { id, stop_reason: stopReason, content = [] } = record.message;
-    if (record.type === "user") {
-      const prompt = typeof content === "string" ? content : (content[0]?.text ?? "");
-      if (isLocalCommand(prompt)) continue;
-      working = !prompt.startsWith("[Request interrupted");
-    } else if (record.type === "assistant") {
-      // Claude Code writes one record per content block. They share the message id.
-      working = !stopReason || stopReason === "tool_use";
-      if (working || typeof content === "string") continue;
-      const text = content.flatMap((block) => (block.type === "text" && block.text ? [block.text] : [])).join("\n");
-      if (text === "") continue;
-      if (id !== undefined && id === answerId) answers.push(`${answers.pop()}\n${text}`);
-      else answers.push(text);
-      answerId = id;
-    }
+  for (const { id, text, working: isOpen } of messagesFromEnd(path)) {
+    working ??= isOpen;
+    // Claude Code writes one record per content block. They share the message id, and no other message stands between them.
+    const isSame = id !== undefined && id === answerId;
+    if (!isSame && answers.length === count) break;
+    if (text !== undefined) answers.push(isSame ? `${text}\n${answers.pop()}` : text);
+    answerId = text !== undefined || isSame ? id : undefined;
   }
-  return { answers, working };
+  return { answers: answers.reverse(), working: working ?? false };
+}
+
+/** A prompt, a result of a tool, or a block of Claude. */
+interface Message {
+  id?: string | undefined;
+  /** True if Claude goes on after it. */
+  working: boolean;
+  /** Only in the answer at the end of a turn. */
+  text?: string;
+}
+
+function lastMessage(path: string, size?: number): Message | undefined {
+  for (const message of messagesFromEnd(path, size)) return message;
+  return undefined;
+}
+
+/** Yields the messages of a conversation, the last one first. `end` is the place in the file after its line. */
+function* messagesFromEnd(path: string, size?: number): Generator<Message & { end: number }> {
+  for (const { line, end } of linesFromEnd(path, size)) {
+    const message = toMessage(parseRecord(line));
+    if (message) yield { ...message, end };
+  }
+}
+
+/** Returns undefined for a record that says nothing about the turn. */
+function toMessage(record: TranscriptRecord | undefined): Message | undefined {
+  if (!record?.message || record.isMeta || record.isSidechain) return undefined;
+  const { id, stop_reason: stopReason, content = [] } = record.message;
+  if (record.type === "user") {
+    const prompt = typeof content === "string" ? content : (content[0]?.text ?? "");
+    return isLocalCommand(prompt) ? undefined : { working: !prompt.startsWith("[Request interrupted") };
+  }
+  if (record.type !== "assistant") return undefined;
+  const working = !stopReason || stopReason === "tool_use";
+  if (working || typeof content === "string") return { id, working };
+  const text = content.flatMap((block) => (block.type === "text" && block.text ? [block.text] : [])).join("\n");
+  return text === "" ? { id, working } : { id, working, text };
+}
+
+/** Yields the lines of a file, the last one first. It reads the file in parts, and only as far as the caller goes. */
+export function* linesFromEnd(path: string, size = statSync(path).size): Generator<{ line: string; end: number }> {
+  /** The parts of a line whose start is not read yet. */
+  let rest: Buffer[] = [];
+  let end = size;
+  for (let start = size, length = FIRST_TAIL; start > 0; length = Math.min(length * 4, MAX_PART)) {
+    const before = Math.max(0, start - length);
+    let part = readBytes(path, before, start);
+    start = before;
+    for (let i = part.lastIndexOf("\n"); i >= 0; i = part.lastIndexOf("\n")) {
+      yield { line: Buffer.concat([part.subarray(i + 1), ...rest]).toString("utf8"), end };
+      rest = [];
+      end = start + i;
+      part = part.subarray(0, i);
+    }
+    rest.unshift(part);
+  }
+  yield { line: Buffer.concat(rest).toString("utf8"), end };
 }
 
 // Commands that the TUI runs itself, such as /model or !ls. Claude does not answer them.

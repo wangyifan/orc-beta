@@ -15,8 +15,8 @@ export async function runRead(args: string[], context: Context): Promise<void> {
   const { domain, name, state } = await findSession(context, positionals);
   if (!state) throw new OrcError(`${domain}/${name} has no state file, so orc does not know its worktree`);
 
-  const { answers, working } = readSession(context.env, state);
+  const { answers, working } = readSession(context.env, state, Number(values.last));
   if (answers.length === 0) throw new OrcError(`${domain}/${name} has no answer yet`);
   if (working) context.warn(`${domain}/${name} is still working, so this is not its answer to the last prompt`);
-  context.print(answers.slice(-Number(values.last)).join("\n\n---\n\n"));
+  context.print(answers.join("\n\n---\n\n"));
 }
